@@ -1,0 +1,4 @@
+/todo-api
+*.test
+*.out
+.DS_Store
