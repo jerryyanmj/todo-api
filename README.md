@@ -10,5 +10,5 @@ go run .   # listens on :8080 (PORT overrides)
 curl localhost:8080/health
 ```
 
-CI (`.github/workflows/ci.yml`) runs one job, `gates`: gofmt, vet, race tests, build.
-That job name is the check Builder waits on before it merges.
+CI (`.github/workflows/ci.yml`) runs one job, `Go Gate`: gofmt, vet, race tests, build.
+That check name is the one Builder waits on before it merges.
