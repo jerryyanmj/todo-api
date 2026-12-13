@@ -9,8 +9,9 @@ permissions:
   contents: read
 
 jobs:
-  # The job id is the check-run name Nexus Builder waits for (tenant gate checks: "gates").
+  # The check-run name is the job name: "Go Gate", the gate Nexus Builder waits for on a Go tenant.
   gates:
+    name: Go Gate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
