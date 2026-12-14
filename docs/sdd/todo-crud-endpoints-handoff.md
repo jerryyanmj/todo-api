@@ -11,7 +11,7 @@
 - Delegated decisions: 13, each bounded by a named invariant, outcome row or contract reading (SDD `## Delegated decisions`).
 - SIZE_LEVEL_LINE
 - Readiness freshness: NO SECTION — the brief's §3a carries no readiness scorecard (readiness scan NOT RUN); a named unknown the design worked around.
-- Test plan: SDD ## Test plan — 19 rows; layers unit, component, contract (+2 observation rows); block sha256 TEST_PLAN_SHA. The test-plan block is design-owned: an sdd_synchronized amendment leaves it byte-identical; a planned test you cannot build as named is a Finding with fix_locus design.
+- Test plan: SDD ## Test plan — 18 rows; layers unit, component, contract (+1 observation row); block sha256 4465ab1d025d78c3ad8efda3173931368deb522f2e1a55dea7cb692da9e6e537. The test-plan block is design-owned: an sdd_synchronized amendment leaves it byte-identical; a planned test you cannot build as named is a Finding with fix_locus design.
 
 ## Stories
 
@@ -22,7 +22,7 @@
 
 Both Stories build in one lane and land in one pull request (PDR: one Feature, one pull request). `internal/api/router_test.go` is read, never edited. The Feature declares `story_order: declared`; no merge boundary is marked.
 
-Coverage: the seven Feature criteria (fc-089ed27aeddb, fc-a1acaeb7f25f, fc-0b44a5cc5239, fc-f1239a3c5408, fc-35a46d6ae709, fc-4de53ee3d606, fc-8e8ed9eef694) each carry 2-4 scenarios with one negative scenario and are covered by the Story criteria per the SDD coverage table; the Feature covers Epic exit criterion ec-bfdda7f9a2f6. The merge-time clauses of fc-8e8ed9eef694 ride two observation rows: Go Gate green on the PR head (producer `verifier`, before merge) and merged to main by Builder (producer `integration_verify`, after merge, from the forge merged-PR record).
+Coverage: the seven Feature criteria (fc-089ed27aeddb, fc-a1acaeb7f25f, fc-0b44a5cc5239, fc-f1239a3c5408, fc-35a46d6ae709, fc-4de53ee3d606, fc-8e8ed9eef694) each carry 2-4 scenarios with one negative scenario and are covered by the Story criteria per the SDD coverage table; the Feature covers Epic exit criterion ec-bfdda7f9a2f6. The "Go Gate check green" clause of fc-8e8ed9eef694 rides one observation row (Go Gate green on the PR head, producer `verifier`, before merge). Its "merges to main by Builder" clause has no plan row: no lane of this Feature produces that fact, so acceptance judges it from the merged pull request on main and the conductor close-out record, and Epic exit ec-bfdda7f9a2f6 carries it. The requirement keeps its wording by Jerry Yan's ruling `keep-wording` on escalation 9c58b2b1-c5b7-4689-875d-e7fa2308f090.
 
 Phase G diff checks the build lane runs and records (never shipped as tests): `internal/api/router_test.go` unchanged; `go.mod` unchanged and no `go.sum` added; every added or changed `.go` path starts with `internal/api/`.
 
@@ -38,10 +38,12 @@ None. No ExternalDependency is needed.
 
 ## Known risks
 
-- Builder's GitHub identity is allowed to bypass the required Go Gate check on main, so "merged with Go Gate green" is confirmed from records (before merge by the verifier, after merge by the Epic integration verification), not enforced at merge time.
+- Builder's GitHub identity is allowed to bypass the required Go Gate check on main, so "merged with Go Gate green" is confirmed from records (before merge by the verifier, after merge by acceptance reading the merged pull-request record), not enforced at merge time.
 - The request body size and title length are unbounded, by the PDR's exclusion of validation beyond the Endpoint Contract.
 - The governance-binding reconciler could not run on this tenant (no decision records on disk): Finding-governance-binding-skipped-XQAH (process, medium).
 
 ## Findings
 
 All 11 design-review findings are terminal for this stage: 8 fixed in converge round 1 (PENDING_MERGE on this attempt), 3 low findings routed to the backlog bucket `design-findings-backlog-2026` at the end of round 1 (Finding-c-8-rationale-T1QW, Finding-merged-main-by-XGSV, Finding-client-summary-says-355R) and then fixed in converge round 2. No RIDER-2 carried residuals.
+
+UD-1 (Finding-merged-main-by-RSJC, medium) is resolved by the decision authority's `keep-wording` ruling on escalation 9c58b2b1-c5b7-4689-875d-e7fa2308f090: the unbindable `merged-to-main-by-builder` observation row was removed as an enactment edit (no converge round consumed), and the requirement text is unchanged.

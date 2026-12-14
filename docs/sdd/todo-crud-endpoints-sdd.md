@@ -22,7 +22,7 @@
 
 **Honesty points and risks.**
 - The repository readiness scan was not run, so this design relies only on what was read directly from the repository: one router, two tests, one CI check.
-- Builder's own identity is allowed to bypass the required check on the main branch, so the merge rule is checked from records, not enforced by the repository: before the merge, the independent verifier reads that the CI check passed on the pull request's final commit; after the merge, the Epic's integration check, which runs once the Epic's Features have landed on main, records from the repository's merged pull-request record (and the platform's close-out record of the merge) that Builder merged it, and the acceptance stage reads that record.
+- Builder's own identity is allowed to bypass the required check on the main branch, so the merge rule is checked from records, not enforced by the repository: before the merge, the independent verifier reads that the CI check passed on the pull request's final commit; after the merge, the acceptance stage reads the repository's merged pull-request record (and the platform's close-out record of the merge) to confirm Builder merged it. You chose to keep the "merged by Builder" wording of that requirement as written, so no separate check is planned for it.
 - The Epic's exit goal (the endpoints behave as agreed and merge with the check green, with no human intervention) is traced as follows: the behaviour and merge parts through this Feature's seven criteria; the no-human-intervention part through the record of intervention Findings that the product decision's owner, jerry.yan@accenture.com, keeps. No Story can discharge that part.
 - The service has no limit on request size; that is outside the agreed contract and nothing is deployed, so it is recorded here rather than added.
 
@@ -386,7 +386,7 @@ Coverage the Phase 5 cover step records (Story criterion discharges Feature crit
 | fc-4de53ee3d606 | st-3fb56cf54449, st-baa580e49774, st-d909e0c823c0, st-f789b50d73ae |
 | fc-8e8ed9eef694 | st-f789b50d73ae (standard library; store and handlers in `internal/api`) |
 
-No Story criterion can discharge the two merge-time clauses of fc-8e8ed9eef694; the Feature criterion carries them directly through two observation rows of §Test plan: "Go Gate check green" through `obs/todo-crud-endpoints/go-gate-green-on-pr-head` (producer `verifier`, before merge) and "merges to main by Builder" through `obs/todo-crud-endpoints/merged-to-main-by-builder` (producer `integration_verify`, after merge). Two of the Phase G diff checks of §Test plan (no Go file outside `internal/api`, `go.mod` unchanged) back the placement and standard-library clauses for this Feature's diff.
+No Story criterion can discharge the two merge-time clauses of fc-8e8ed9eef694; the Feature criterion carries them directly: "Go Gate check green" through the observation row `obs/todo-crud-endpoints/go-gate-green-on-pr-head` of §Test plan (producer `verifier`, before merge), and "merges to main by Builder" through no plan row, as a forge and conductor fact judged at acceptance from the merged pull request and the conductor close-out record, carried at Epic level by ec-bfdda7f9a2f6 (§Test plan, binding paragraph). Two of the Phase G diff checks of §Test plan (no Go file outside `internal/api`, `go.mod` unchanged) back the placement and standard-library clauses for this Feature's diff.
 
 Epic exit criterion ec-bfdda7f9a2f6 traces to this Feature as follows: its behaviour and merge clauses through the seven Feature criteria above; its no-human-intervention clause through the record of intervention Findings that PDR-todo-crud-endpoint-WNE0's Acceptance Conditions assign to the decision authority (owner jerry.yan@accenture.com). That clause is a property of the whole trial, and no Story discharges it.
 
@@ -569,13 +569,6 @@ tests:
     asserts: "before merge, the Go Gate check run on the head commit of the Feature's pull request has concluded success"
     producer: verifier
     evidence: "the forge check-run record named Go Gate on the pull request's head commit, with conclusion success"
-  - id: obs/todo-crud-endpoints/merged-to-main-by-builder
-    kind: observation
-    scope: feature
-    verifies: [fc-8e8ed9eef694]
-    asserts: "after merge, the Feature's pull request is merged to main and the merging identity is Builder's"
-    producer: integration_verify
-    evidence: "the forge's merged pull-request record of the Feature's pull request on main (merge commit on main, merged-by identity), corroborated by the graph fact of the conductor close-out record of the merged autonomous_build attempt"
 ```
 
 `TestHealthReturnsOK` and `TestUnknownRouteReturns404` already exist and are planned here as regression rows; no lane edits them.
@@ -588,11 +581,13 @@ Phase G diff checks (one-time, run by the build lane with `git diff --name-only`
 
 `TestModuleUsesStandardLibraryOnly` is trial-scoped: it encodes the PDR's "use only the Go standard library" constraint for this Feature's package only. It reads non-test files of `internal/api` and nothing else, never `go.mod`, so a later Feature that adds a dependency elsewhere in the module leaves it green.
 
-Binding of the two observation rows (*Where a runtime fact binds*). Both facts are records, not signals of a running system, so neither needs an Operational design signal or a Sign-off binding. `go-gate-green-on-pr-head` is read by the verifier before the merge, from the forge check-run record that exists once Go Gate finishes on the head commit; it asserts nothing about the merge. `merged-to-main-by-builder` is a fact that exists only after the merge, so its producer is `integration_verify`: the Epic's integration verification runs after the Epic's member Features land and reads main, so it is a producing surface that exists after the merge; it records the observation from the forge's merged pull-request record (merge commit on main, merged-by identity), corroborated by the conductor close-out record of the merged `autonomous_build` attempt. The acceptance lane produces nothing here: the Epic integration verification records the observation, and the acceptance lane reads that record when judging S2 of fc-8e8ed9eef694. No person confirms either fact.
+Binding of the observation row (*Where a runtime fact binds*). The fact is a record, not a signal of a running system, so it needs no Operational design signal and no Sign-off binding. `go-gate-green-on-pr-head` is read by the verifier before the merge, from the forge check-run record that exists once Go Gate finishes on the head commit; it asserts nothing about the merge. No person confirms it.
+
+The "merges to main by Builder" clause of fc-8e8ed9eef694 has no row in this plan: no lane of this Feature produces that fact, and the Epic's integration verification is not a producer for a one-Feature Epic. It is a forge and conductor fact, judged at acceptance (S2 of fc-8e8ed9eef694) from the Feature's merged pull request on main (merge commit, merged-by identity) and the conductor close-out record of the merged `autonomous_build` attempt, and it is carried at Epic level by exit criterion ec-bfdda7f9a2f6. The requirement keeps its wording by the decision authority's ruling `keep-wording` on escalation 9c58b2b1-c5b7-4689-875d-e7fa2308f090 (2026-12-14).
 
 ## Operational design
 
-NONE - NO RUNTIME SURFACE: this Feature deploys nothing (deployment is excluded by PDR-todo-crud-endpoint-WNE0), so there is no running environment, log sink, metric or health endpoint for a watcher to read; its only post-build evidence is two records the test plan's observation rows read: the Go Gate check-run record on the pull request's head commit (verifier, before merge) and the forge's merged pull-request record on main, corroborated by the conductor close-out record (Epic integration verification, after merge).
+NONE - NO RUNTIME SURFACE: this Feature deploys nothing (deployment is excluded by PDR-todo-crud-endpoint-WNE0), so there is no running environment, log sink, metric or health endpoint for a watcher to read; its only post-build evidence is two records: the Go Gate check-run record on the pull request's head commit, which the test plan's observation row reads (verifier, before merge), and the forge's merged pull-request record on main with the conductor close-out record, which acceptance reads (after merge).
 
 ## Deployment and environment configuration
 
@@ -643,7 +638,7 @@ NONE - NO REGISTER BINDINGS
 ## Assumptions and risks
 
 - **Readiness not scanned.** Facts come from direct reads (§Architecture verification); a readiness gap in the checkout (for example a missing toolchain on the runner) would surface at build, not here.
-- **Merge check bypass.** Builder's GitHub identity is allowed to bypass the required Go Gate check on main (brief). The verifier reads the Go Gate conclusion on the pull request's head commit before merge, and the Epic integration verification records the merged pull-request record on main (merged-by identity, corroborated by the conductor close-out record) after merge; a merge whose head commit lacks a green Go Gate is therefore detected, not prevented.
+- **Merge check bypass.** Builder's GitHub identity is allowed to bypass the required Go Gate check on main (brief). The verifier reads the Go Gate conclusion on the pull request's head commit before merge, and acceptance reads the merged pull-request record on main (merged-by identity, corroborated by the conductor close-out record) after merge; a merge whose head commit lacks a green Go Gate is therefore detected, not prevented.
 - **Unbounded request body.** No size cap exists, by the PDR's "no validation beyond the contract" and "no deployment"; a body is read in full into memory.
 - **C-1 reading.** This design sets `updated_at` on every 200 PATCH, `{}` included, and reads "returns the todo unchanged" as `title` and `completed` unchanged. If the PDR owner reads the empty-body rule as also leaving `updated_at` alone, the owner flips row C-1; U8, the store's all-nil rule, fc-f1239a3c5408 S2 and the `TestStoreUpdateTimestamps` and `TestPatchTodo` rows follow it, and nothing else changes.
 
