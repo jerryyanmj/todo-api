@@ -4,7 +4,7 @@
 **SDD under review:** `docs/sdd/todo-crud-endpoints-sdd.md` at commit 6bf512e (whole document, first round)
 **Governing record:** PDR-todo-crud-endpoint-WNE0
 **Brief:** `docs/briefs/todo-brief.md`
-**Verdict:** NEEDS_WORK
+**Verdict:** NEEDS_WORK (round 1; current: ACCEPTABLE, see "Re-review round 1")
 
 ## Verdict
 
@@ -44,15 +44,16 @@ The SDD uses "may" in three places: line 23 "identity may bypass", line 602 "`li
 
 ## Unresolved decisions
 
+Current register (rewritten at re-review round 1, SDD at commit cef1a88). The round-1 UD-1 (Finding-fc-8e8ed9eef694-merge-6C15) is closed by the revision; see "Re-review round 1" below.
+
 <!-- ud-register:v1 -->
 
-| UD | Finding | Decision | SDD locus |
-|---|---|---|---|
-| UD-1 | Finding-fc-8e8ed9eef694-merge-6C15 | How the "merges to main by Builder with Go Gate green" and "store and handlers in internal/api" clauses of fc-8e8ed9eef694 are discharged: the named verifier producer runs before the merge, and no post-merge producer, signal or placement check exists | §Test plan |
+NONE - NO UNRESOLVED DECISIONS
 
 **Considered and not registered as a UD:**
-- **C-1, PATCH `{}` and `updated_at`.** The SDD pins the choice in rows C-1 and U8, the store's all-nil rule and scenario S2. A builder can build it without asking. The open item is the owner's ratification of a reading of a self-contradictory fixed contract, and that happens at the PDR's design-approval point. It is tracked as Finding-c-1-reading-NXG5 (strategic) and Finding-c-1-reading-GCHR (skeptic, linked `duplicate_of`).
-- **C-2 to C-7.** Each is a pinned reading with a stated basis. None widens validation beyond the Endpoint Contract (see the skeptic review's table).
+- **C-1, PATCH `{}` and `updated_at`.** Pinned (every 200 PATCH sets `updated_at`) and consistent across all surfaces. It agrees literally with criterion fc-f1239a3c5408, so nothing is open.
+- **C-8 ordering.** Pinned and achievable with `encoding/json`. Its rationale text is wrong (Finding-c-8-rationale-T1QW, low), but the outcome is decided.
+- **Merged-by evidence source.** The design chose the conductor close-out record. Whether that record carries the merging identity is an unverified premise, not an open choice (Finding-merged-main-by-XGSV, low).
 
 ## Delegated decisions audit
 
@@ -104,3 +105,51 @@ The 11 entries were audited, and every one is a genuine micro-choice with a boun
 - **Existing regression tests:** the rows `TestHealthReturnsOK` and `TestUnknownRouteReturns404` name tests that already exist in `internal/api/router_test.go`. The SDD states that no lane edits them, and the unchanged check is a Phase G `git diff`, per the test-plan grammar's rule for an "unchanged" negative.
 - **Operational design:** the escape is valid and its reason is a real absence of runtime surface.
 - **Sprawl:** the client summary partly restates §Contract readings, but within normal bounds. No altitude violation: the implementation is stated as constraints, and the store's Go surface is pinned only because it is a cross-Story seam.
+
+## Re-review round 1
+
+**SDD under review:** `docs/sdd/todo-crud-endpoints-sdd.md` at commit cef1a88. This is a buildability-mandate re-run, so the whole document was re-read. The revision diff `6bf512e..cef1a88` and each finding's locus were checked against it.
+**Verdict:** ACCEPTABLE
+
+### Verdict
+
+ACCEPTABLE. Read again as the builder, nothing needs asking. Every status, message and order is pinned in the request outcome table and pseudocode, and the C-8 ordering maps onto one `json.Unmarshal` call plus `errors.As`, which was confirmed by measurement. The store seam is pinned in Go, and each clause of fc-8e8ed9eef694 now has a producer that can observe it when it is read. The unresolved-decisions register is empty. One new low finding concerns the evidence source of the post-merge observation row. It is non-blocking under the severity floor.
+
+### Findings answered this round
+
+| Finding | Status | Evidence |
+|---|---|---|
+| Finding-fc-8e8ed9eef694-merge-6C15 | FIXED | The old row is split. `obs/todo-crud-endpoints/go-gate-green-on-pr-head` (producer `verifier`, before merge, forge check run on the PR head) and `obs/todo-crud-endpoints/merged-to-main-by-builder` (producer `acceptance_lane`, after merge, conductor close-out record) replace it. The placement clause is backed by I-9 plus the Phase G check that every changed `.go` path is under `internal/api/`. The coverage table and the paragraph under it, the summary honesty point, §Assumptions and risks and §Operational design all agree on producer and timing. |
+| Finding-module-test-import-QVXN | FIXED | There is now one predicate everywhere: I-9, fc-8e8ed9eef694 S3/S4, ST-5 and ST-5 S3, and the `TestModuleUsesStandardLibraryOnly` asserts all say the first path element contains no `.`, which admits no module-internal path. The parsing technique is delegated, bounded by I-9, non-test files of `internal/api` only, no `go.mod` read and no `go` command. |
+| Finding-no-vague-language-K1VY | FIXED | `grep -w -i may` finds 0 hits. The three sentences now read "is allowed to bypass" (summary and §Assumptions and risks) and "`list` is allowed to cost time linear". The only remaining hedge word is "could not" in the summary's required heading "What we checked, and what we could not". |
+| Finding-stdlib-only-module-05X8 (B) | FIXED | The `go.mod` no-require assertion is dropped. The test reads only non-test files of `internal/api`, and the SDD states it is trial-scoped and stays green when a later Feature adds a dependency elsewhere. The `go.mod` invariance moved to a Phase G diff check. |
+| Finding-c-2-case-5BN6 (B) | FIXED | C-2 uses the `encoding/json` default key matching, and the decoder is a `*string`/`*bool` struct after a non-object pre-check. The bespoke-decoder delegation is gone. |
+| Finding-c-1-reading-NXG5 (B) | FIXED | See the skeptic review. C-1 is consistent across C-1, U8, the store rule, I-6, ST-1, fc-f1239a3c5408 S2, both test rows, §Assumptions and risks, the summary and the PATCH Contract. |
+| Finding-client-summary-omits-ZSCD (B) | FIXED | C-7, the pinned error wording, "expected to merge" with record-based confirmation, and the ec-bfdda7f9a2f6 trace are all present. |
+
+### New material checked
+
+- **Rows C-8, P3–P6, U4–U6.** Buildable as written. The delegated decision "`errors.As` to `*json.UnmarshalTypeError` and its `Field`" yields exactly `"title"` or `"completed"`, for any key casing. The test row `TestCreateTodoRejectsInvalidBodies` covers "both wrong-typed in either order". The C-8 rationale misstatement is Finding-c-8-rationale-T1QW (low, skeptic lens).
+- **Observation row `merged-to-main-by-builder`.** Its timing is valid: the fact exists at the acceptance read, and no person confirms it. Per `references/test-plan-section.md`, a bare `acceptance_lane` row is unbound only for a runtime fact. This is a machine-written record that the acceptance lane reads, so the SDD's binding argument holds. New: Finding-merged-main-by-XGSV (low). The SDD does not show that the close-out record names the merging identity. The forge PR record's merged-by is a sure fallback, and widening the `evidence` line to it closes the gap.
+- **Placement via I-9.** Mechanically checkable. `TestModuleUsesStandardLibraryOnly` enforces the import predicate, and Phase G enforces the path set. Together they discharge "store and handlers in internal/api".
+
+### Whole-document buildability checks (re-run)
+
+- **Work packages:** 2 Stories, under the ceiling of 5. Each lands whole in one PR, and nothing is post-apply or person-only.
+- **Post-merge observations:** there is no post-merge Story. The single post-merge fact is read by `acceptance_lane` from a machine record, and no `person` reading is declared.
+- **Frozen packages:** `buildguard/testdata/package_budget.tsv` is absent, so none applies.
+- **Delegated decisions:** 13 entries, each a bounded micro-choice. New: type-error-to-member mapping (bounded by P3/P4/U4/U5 and C-8) and module-test parsing (bounded by I-9). No delegation laundering.
+- **Content checks:** `no_vague_language` now passes by grep. `criteria_allocated`: each Feature criterion and ST-1 to ST-5 has 2 to 4 scenarios with at least one negative, and fc-8e8ed9eef694 is fully mapped. `test_plan_meets_bar`: 12 component rows, every Feature criterion is named by a feature row, and both observation rows are grammatical. All other checks are unchanged from round 1 and pass.
+- **Sprawl:** the summary's judgment calls restate C-1 to C-8 in plain words, which is acceptable for a client summary. No altitude violation.
+- **Minor wording (no finding):** the summary's judgment call says an update "whose fields are all empty values". This means null; an empty-string title is 400 per U6. The pinned rows are unambiguous.
+
+### Findings (this lens, current)
+
+| Finding | Severity | Status |
+|---|---|---|
+| Finding-fc-8e8ed9eef694-merge-6C15 | medium | FIXED (for the lane to resolve) |
+| Finding-module-test-import-QVXN | low | FIXED |
+| Finding-no-vague-language-K1VY | low | FIXED |
+| Finding-merged-main-by-XGSV | low | NEW, open |
+
+Unresolved-decisions register: `NONE - NO UNRESOLVED DECISIONS` (see `## Unresolved decisions`).

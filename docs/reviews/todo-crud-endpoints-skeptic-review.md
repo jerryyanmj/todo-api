@@ -4,7 +4,7 @@
 **SDD under review:** `docs/sdd/todo-crud-endpoints-sdd.md` at commit 6bf512e (whole document, first round)
 **Governing record:** PDR-todo-crud-endpoint-WNE0 (Endpoint Contract binding and fixed)
 **Brief:** `docs/briefs/todo-brief.md`
-**Verdict:** NEEDS_WORK
+**Verdict:** NEEDS_WORK (round 1; current: ACCEPTABLE, see "Re-review round 1")
 
 ## Verdict
 
@@ -59,3 +59,41 @@ Other hostile readings, all cleared:
 ## Plausibility note
 
 The SDD has 0 consumed events and 5 endpoints, so the plausibility clause does not bind. One finding is filed on this lens.
+
+## Re-review round 1
+
+**SDD under review:** `docs/sdd/todo-crud-endpoints-sdd.md` at commit cef1a88 (revision diff `6bf512e..cef1a88`, each finding's locus, and the pinned surfaces: endpoint contract, request outcome table, contract readings, invariants, acceptance criteria; graph Contracts `contract-todo-crud-endpoints-post-todos` and `-patch-todo` re-read)
+**Verdict:** ACCEPTABLE
+
+### Verdict
+
+ACCEPTABLE. The C-1 reading now follows the Team Lead's direction (every 200 PATCH sets `updated_at`) and is consistent across all pinned surfaces and both updated graph Contracts. The new row C-8 is achievable with `encoding/json` alone, which was checked by measurement, and it orders only messages among 400 responses, so it adds no validation beyond the PDR. One new low finding: C-8's stated reason misdescribes the library. The pinned order is still correct, and the finding is non-blocking under the severity floor.
+
+### Findings answered this round
+
+| Finding | Status | Evidence |
+|---|---|---|
+| Finding-c-1-reading-GCHR (mine) | FIXED | C-1 now reads "Every PATCH that returns 200 sets `updated_at` to the clock now, including `{}`, all-null and unknown-members-only bodies", with "unchanged" meaning `title`/`completed`. U8 (`updated_at` = clock now), the store's all-nil rule, I-6, ST-1, fc-f1239a3c5408 S2, `TestStoreUpdateTimestamps`, `TestPatchTodo`, §Assumptions and risks, the client summary and the PATCH Contract description ("Every 200 sets updated_at to now, including {} / all-null / unknown-only bodies") all agree. The criterion's "updated_at is set on every successful PATCH" now holds literally, so no criterion change is owed. The only residual "unchanged" wording is the OpenAPI `200: updated or unchanged`, which is compatible with that reading. |
+| Finding-c-1-reading-NXG5 (B) | FIXED | Same evidence. The judgment call in §Summary for the client names the alternative and its one-row flip (C-1 and the rows that cite it). |
+| Finding-c-2-case-5BN6 (B) | FIXED | C-2 now uses `encoding/json` default key matching into a `*string`/`*bool` struct. The `"Title"` judgment call, ST-3's old `{"Title": "x"}` scenario and the bespoke-decoder delegation are gone. |
+| Finding-client-summary-omits-ZSCD (B) | FIXED | The summary adds C-7 ("done flag that is not true or false ... is refused"), the pinned error wording, "expected to merge with the CI check green" with record-based confirmation, and the ec-bfdda7f9a2f6 trace (summary and §Stories). C-6 is still not in the summary, and B's recommendation did not require it. |
+
+### New material scrutinised
+
+- **C-8 (type errors before presence; first wrong-typed member in body order decides).** Measured with `encoding/json` on the Go 1.26 toolchain (go.mod says 1.24, with the same semantics): `{"completed":"yes","title":5}` gives `UnmarshalTypeError.Field = "completed"`, and `{"title":5,"completed":"yes"}` gives `"title"`. `Field` is the JSON name even for key `"TITLE"`. Decoding continues after a type error, and the earliest error is the one returned. So "first wrong-typed member in body order" is exactly what one `json.Unmarshal` call plus `errors.As` yields, with no hand-rolled scanning. Not beyond the PDR: every C-8 outcome is a 400 the PDR already mandates (wrong type, missing title, empty title), and C-8 only chooses which message a doubly-wrong body gets. ST-3 S3 (`{"completed":"yes"}` gives `completed must be a boolean`) follows from P4 before P5.
+- **C-8's Why is factually wrong (new, low): Finding-c-8-rationale-T1QW.** It says the decoder "leaves the other field nil". Measured: a wrong-typed member is set to a non-nil zero value (`{"title":5}` gives `Title = ""`, non-nil). The order is still right, and the real risk it guards against is the reverse: presence-first would misreport `{"title":5}` as `title must not be empty`. The pseudocode returns on the type error before reading `req.Title`, so builds that follow the pseudocode behave correctly. Only the rationale needs a one-line fix.
+- **Reordered P3–P6 / U4–U6.** Checked each combination of type error, absence and emptiness against the pseudocode; the first matching row decides in every case. The PATCH validate-then-apply property still holds: `{"title":"x","completed":"yes"}` gives 400 and nothing is applied.
+- **Duplicate keys (hostile reading).** With `{"title":5,"title":"x"}` the earliest type error is `title`, so the response is 400 `title must be a string` even though the final value is a string. This matches P3's "first wrong-typed member in body order". With `{"title":"x","title":null}` the last member wins and the field is nil, so the pseudocode reads it as absent. The table's "Present" wording ("holds a member ... with a non-null value") could be read the other way, but the pseudocode fixes outcomes, RFC 8259 discourages duplicate names, and the PDR is silent. No finding.
+- **Observation row `merged-to-main-by-builder` (producer `acceptance_lane`).** The timing now works. The conductor writes the close-out at merge, and acceptance runs after it, reading an existing machine record. The SDD's argument that this is a record, not a runtime fact, is acceptable, and it is the cure I offered in round 1. The premise that the close-out record names the merging identity is not verified. The buildability lens files that as Finding-merged-main-by-XGSV (low).
+- **Placement via I-9.** Sound. If no non-test file in `internal/api` imports a package whose first element contains `.`, then every handler and store `NewRouter` serves is declared in package `api`. Combined with the Phase G check that every changed `.go` path is under `internal/api/`, both placement readings are covered.
+
+### Operability mandate (re-check)
+
+Unchanged from round 1: no runtime surface, so the escape stands. The one process failure mode (a bypassed red Go Gate) is now detected before merge by the verifier row and confirmed after merge by the acceptance row. No new numbers or runtime dependencies were introduced. Consumer semantics: a `{}` PATCH now moves `updated_at`, so a client can tell a successful empty PATCH from a GET. That removes the round-1 indistinguishability point.
+
+### Findings (this lens, current)
+
+| Finding | Severity | Status |
+|---|---|---|
+| Finding-c-1-reading-GCHR | medium | FIXED (for the lane to resolve) |
+| Finding-c-8-rationale-T1QW | low | NEW, open |
