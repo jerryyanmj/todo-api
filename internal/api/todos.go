@@ -38,46 +38,55 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
+// Sentinel errors of decodeRequest. Each Error() text is the outcome-table
+// message the handler writes back.
+var (
+	errInvalidJSON      = errors.New(msgInvalidJSON)
+	errNotObject        = errors.New(msgNotObject)
+	errTitleNotString   = errors.New(msgTitleNotString)
+	errCompletedNotBool = errors.New(msgCompletedNotBool)
+)
+
 // decodeRequest reads the whole body and decodes it into a todoRequest. On
-// failure it returns the outcome-table message for the first failing check,
-// in order: one valid JSON value, an object, then the earliest wrong-typed
-// known member. An empty message means the body decoded cleanly.
-func decodeRequest(body io.Reader) (todoRequest, string) {
+// failure it returns the sentinel error of the first failing check, in order:
+// one valid JSON value, an object, then the earliest wrong-typed known member.
+// A nil error means the body decoded cleanly.
+func decodeRequest(body io.Reader) (todoRequest, error) {
 	var req todoRequest
 	b, err := io.ReadAll(body)
 	if err != nil || !json.Valid(b) {
-		return req, msgInvalidJSON
+		return req, errInvalidJSON
 	}
 	if trimmed := bytes.TrimLeft(b, " \t\r\n"); trimmed[0] != '{' {
-		return req, msgNotObject
+		return req, errNotObject
 	}
 	if err := json.Unmarshal(b, &req); err != nil {
-		return req, typeErrorMessage(err)
+		return req, typeError(err)
 	}
-	return req, ""
+	return req, nil
 }
 
-// typeErrorMessage maps an Unmarshal error to its outcome-table message: the
-// wrong-type message of the member a *json.UnmarshalTypeError names, or the
-// malformed-body message for any other error.
-func typeErrorMessage(err error) string {
+// typeError maps an Unmarshal error to its outcome-table sentinel: the
+// wrong-type error of the member a *json.UnmarshalTypeError names, or the
+// malformed-body error for any other error.
+func typeError(err error) error {
 	var te *json.UnmarshalTypeError
 	if errors.As(err, &te) {
 		switch te.Field {
 		case "title":
-			return msgTitleNotString
+			return errTitleNotString
 		case "completed":
-			return msgCompletedNotBool
+			return errCompletedNotBool
 		}
 	}
-	return msgInvalidJSON
+	return errInvalidJSON
 }
 
 // create handles POST /todos (rows P1 to P7).
 func (h *todoHandlers) create(w http.ResponseWriter, r *http.Request) {
-	req, msg := decodeRequest(r.Body)
-	if msg != "" {
-		writeError(w, http.StatusBadRequest, msg)
+	req, err := decodeRequest(r.Body)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if req.Title == nil {
@@ -118,9 +127,9 @@ func (h *todoHandlers) patch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, msgNotFound)
 		return
 	}
-	req, msg := decodeRequest(r.Body)
-	if msg != "" {
-		writeError(w, http.StatusBadRequest, msg)
+	req, err := decodeRequest(r.Body)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	p := todoPatch{Completed: req.Completed}

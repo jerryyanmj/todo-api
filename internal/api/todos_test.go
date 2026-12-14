@@ -27,6 +27,18 @@ type tbTodoJSON struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+// Expected error messages of the request outcome table, kept as literals so
+// the tests stay black-box.
+const (
+	wantInvalidJSON      = "invalid JSON body"
+	wantNotObject        = "request body must be a JSON object"
+	wantTitleNotString   = "title must be a string"
+	wantCompletedNotBool = "completed must be a boolean"
+	wantTitleRequired    = "title is required"
+	wantTitleEmpty       = "title must not be empty"
+	wantNotFound         = "todo not found"
+)
+
 var tbIDPattern = regexp.MustCompile(`^[1-9][0-9]*$`)
 
 func tbDo(h http.Handler, method, path, body string) *httptest.ResponseRecorder {
@@ -111,6 +123,25 @@ func tbAssertSameTodo(t *testing.T, got, want tbTodoJSON) {
 	}
 }
 
+// tbDeleteOnFirstRead is a PATCH body whose first Read sends DELETE path
+// through h, then serves body. It deletes the todo after the handler's
+// existence check passed and before the update applies (row U7).
+type tbDeleteOnFirstRead struct {
+	h          http.Handler
+	path       string
+	body       *strings.Reader
+	deleted    bool
+	deleteCode int
+}
+
+func (r *tbDeleteOnFirstRead) Read(p []byte) (int, error) {
+	if !r.deleted {
+		r.deleted = true
+		r.deleteCode = tbDo(r.h, http.MethodDelete, r.path, "").Code
+	}
+	return r.body.Read(p)
+}
+
 // SDD rows P7; st-baa580e49774 S1; fc-089ed27aeddb S1; §Endpoint contract (client id ignored).
 func TestCreateTodo(t *testing.T) {
 	t.Parallel()
@@ -162,40 +193,32 @@ func TestCreateTodo(t *testing.T) {
 // SDD rows P1-P6; §Contract readings C-3, C-7, C-8; fc-089ed27aeddb S2, S3; st-baa580e49774 S2, S3.
 func TestCreateTodoRejectsInvalidBodies(t *testing.T) {
 	t.Parallel()
-	const (
-		invalid  = "invalid JSON body"
-		notObj   = "request body must be a JSON object"
-		titleStr = "title must be a string"
-		complBo  = "completed must be a boolean"
-		required = "title is required"
-		empty    = "title must not be empty"
-	)
 	cases := []struct{ body, msg string }{
-		{``, invalid},
-		{`   `, invalid},
-		{`{"title":`, invalid},
-		{`{"title":"a",}`, invalid},
-		{`{"title":"a"} x`, invalid},
-		{`{"title":"a"}{}`, invalid},
-		{`[]`, notObj},
-		{`"x"`, notObj},
-		{`5`, notObj},
-		{`true`, notObj},
-		{`null`, notObj},
-		{`{"title":5}`, titleStr},
-		{`{"title":["a"]}`, titleStr},
-		{`{"title":true,"completed":true}`, titleStr},
-		{`{"completed":"yes"}`, complBo},
-		{`{"title":"a","completed":1}`, complBo},
-		{`{"title":5,"completed":"yes"}`, titleStr},
-		{`{"completed":"yes","title":5}`, complBo},
-		{`{}`, required},
-		{`{"title":null}`, required},
-		{`{"completed":true}`, required},
-		{`{"name":"a"}`, required},
-		{`{"title":""}`, empty},
-		{`{"title":"   "}`, empty},
-		{`{"title":"\t\n "}`, empty},
+		{``, wantInvalidJSON},
+		{`   `, wantInvalidJSON},
+		{`{"title":`, wantInvalidJSON},
+		{`{"title":"a",}`, wantInvalidJSON},
+		{`{"title":"a"} x`, wantInvalidJSON},
+		{`{"title":"a"}{}`, wantInvalidJSON},
+		{`[]`, wantNotObject},
+		{`"x"`, wantNotObject},
+		{`5`, wantNotObject},
+		{`true`, wantNotObject},
+		{`null`, wantNotObject},
+		{`{"title":5}`, wantTitleNotString},
+		{`{"title":["a"]}`, wantTitleNotString},
+		{`{"title":true,"completed":true}`, wantTitleNotString},
+		{`{"completed":"yes"}`, wantCompletedNotBool},
+		{`{"title":"a","completed":1}`, wantCompletedNotBool},
+		{`{"title":5,"completed":"yes"}`, wantTitleNotString},
+		{`{"completed":"yes","title":5}`, wantCompletedNotBool},
+		{`{}`, wantTitleRequired},
+		{`{"title":null}`, wantTitleRequired},
+		{`{"completed":true}`, wantTitleRequired},
+		{`{"name":"a"}`, wantTitleRequired},
+		{`{"title":""}`, wantTitleEmpty},
+		{`{"title":"   "}`, wantTitleEmpty},
+		{`{"title":"\t\n "}`, wantTitleEmpty},
 	}
 	h := newRouter(newFakeClock().now)
 	for _, c := range cases {
@@ -246,7 +269,7 @@ func TestGetTodo(t *testing.T) {
 	tbAssertSameTodo(t, got, first)
 
 	for _, id := range []string{"01", "abc", "0", "2", "5"} {
-		tbAssertError(t, tbDo(h, http.MethodGet, "/todos/"+id, ""), http.StatusNotFound, "todo not found")
+		tbAssertError(t, tbDo(h, http.MethodGet, "/todos/"+id, ""), http.StatusNotFound, wantNotFound)
 	}
 }
 
@@ -290,32 +313,25 @@ func TestPatchTodo(t *testing.T) {
 // SDD rows U2-U6; §Contract readings C-3, C-8; st-d909e0c823c0 S2; fc-f1239a3c5408 S3.
 func TestPatchTodoRejectsInvalidBodies(t *testing.T) {
 	t.Parallel()
-	const (
-		invalid  = "invalid JSON body"
-		notObj   = "request body must be a JSON object"
-		titleStr = "title must be a string"
-		complBo  = "completed must be a boolean"
-		empty    = "title must not be empty"
-	)
 	cases := []struct{ body, msg string }{
-		{``, invalid},
-		{`{"title":`, invalid},
-		{`{"title":"z"} x`, invalid},
-		{`{}{}`, invalid},
-		{`[]`, notObj},
-		{`"x"`, notObj},
-		{`5`, notObj},
-		{`true`, notObj},
-		{`null`, notObj},
-		{`{"title":5}`, titleStr},
-		{`{"title":false,"completed":true}`, titleStr},
-		{`{"completed":"yes"}`, complBo},
-		{`{"title":"z","completed":"yes"}`, complBo},
-		{`{"title":5,"completed":"yes"}`, titleStr},
-		{`{"completed":"yes","title":5}`, complBo},
-		{`{"title":""}`, empty},
-		{`{"title":" "}`, empty},
-		{`{"title":"\t\n","completed":true}`, empty},
+		{``, wantInvalidJSON},
+		{`{"title":`, wantInvalidJSON},
+		{`{"title":"z"} x`, wantInvalidJSON},
+		{`{}{}`, wantInvalidJSON},
+		{`[]`, wantNotObject},
+		{`"x"`, wantNotObject},
+		{`5`, wantNotObject},
+		{`true`, wantNotObject},
+		{`null`, wantNotObject},
+		{`{"title":5}`, wantTitleNotString},
+		{`{"title":false,"completed":true}`, wantTitleNotString},
+		{`{"completed":"yes"}`, wantCompletedNotBool},
+		{`{"title":"z","completed":"yes"}`, wantCompletedNotBool},
+		{`{"title":5,"completed":"yes"}`, wantTitleNotString},
+		{`{"completed":"yes","title":5}`, wantCompletedNotBool},
+		{`{"title":""}`, wantTitleEmpty},
+		{`{"title":" "}`, wantTitleEmpty},
+		{`{"title":"\t\n","completed":true}`, wantTitleEmpty},
 	}
 	clock := newFakeClock()
 	h := newRouter(clock.now)
@@ -330,7 +346,7 @@ func TestPatchTodoRejectsInvalidBodies(t *testing.T) {
 	}
 }
 
-// SDD row U1; fc-f1239a3c5408 S4 (negative); st-d909e0c823c0 S4 (negative).
+// SDD rows U1, U7; fc-f1239a3c5408 S4 (negative); st-d909e0c823c0 S4 (negative).
 func TestPatchUnknownIDReturns404BeforeValidation(t *testing.T) {
 	t.Parallel()
 	h := newRouter(newFakeClock().now)
@@ -347,9 +363,27 @@ func TestPatchUnknownIDReturns404BeforeValidation(t *testing.T) {
 				t.Errorf("PATCH /todos/%s %q status = %d, want 404", id, body, rec.Code)
 				continue
 			}
-			tbAssertError(t, rec, http.StatusNotFound, "todo not found")
+			tbAssertError(t, rec, http.StatusNotFound, wantNotFound)
 		}
 	}
+
+	// Row U7: the todo is deleted after the existence check passed and
+	// before the update applies.
+	t.Run("deleted before update applies", func(t *testing.T) {
+		h := newRouter(newFakeClock().now)
+		tbCreate(t, h, `{"title":"a"}`)
+		body := &tbDeleteOnFirstRead{h: h, path: "/todos/1", body: strings.NewReader(`{"completed":true}`)}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPatch, "/todos/1", body))
+		if !body.deleted {
+			t.Fatal("PATCH handler never read the body; DELETE was not sent")
+		}
+		if body.deleteCode != http.StatusNoContent {
+			t.Fatalf("DELETE /todos/1 during body read status = %d, want 204", body.deleteCode)
+		}
+		tbAssertError(t, rec, http.StatusNotFound, wantNotFound)
+		tbAssertError(t, tbDo(h, http.MethodGet, "/todos/1", ""), http.StatusNotFound, wantNotFound)
+	})
 }
 
 // SDD rows D1, D2; §Invariants I-1; fc-35a46d6ae709 S1, S2, S3 (negative); st-d909e0c823c0 S3.
@@ -369,9 +403,9 @@ func TestDeleteTodo(t *testing.T) {
 	if ct := rec.Header().Get("Content-Type"); ct != "" {
 		t.Errorf("204 Content-Type = %q, want none", ct)
 	}
-	tbAssertError(t, tbDo(h, http.MethodGet, "/todos/2", ""), http.StatusNotFound, "todo not found")
-	tbAssertError(t, tbDo(h, http.MethodDelete, "/todos/2", ""), http.StatusNotFound, "todo not found")
-	tbAssertError(t, tbDo(h, http.MethodDelete, "/todos/5", ""), http.StatusNotFound, "todo not found")
+	tbAssertError(t, tbDo(h, http.MethodGet, "/todos/2", ""), http.StatusNotFound, wantNotFound)
+	tbAssertError(t, tbDo(h, http.MethodDelete, "/todos/2", ""), http.StatusNotFound, wantNotFound)
+	tbAssertError(t, tbDo(h, http.MethodDelete, "/todos/5", ""), http.StatusNotFound, wantNotFound)
 
 	rec = tbDo(h, http.MethodPost, "/todos", `{"title":"c"}`)
 	next := tbDecodeTodo(t, rec, http.StatusCreated)
