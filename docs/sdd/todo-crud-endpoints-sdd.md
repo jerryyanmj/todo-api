@@ -12,15 +12,18 @@
 **The plan in short.** The todo service gains five ways to work with to-do items over the web: add one, list them all, look one up, change its title or mark it done, and delete one. Items live only in the service's memory, so they disappear when it restarts, as the product decision asks. The work is split into two Stories built and merged together: first the in-memory list itself, then the five web endpoints with their tests. Every rule of the agreed endpoint contract (which status code, which error message, which edge case) is written down exactly so Builder can build it without asking.
 
 **Judgment calls.**
-- An update that carries no field to change (an empty update, or one whose fields are all empty values) leaves the item exactly as it was, including its "last updated" time. The product decision says both "an empty update returns the item unchanged" and "every successful update sets the last-updated time"; we read the first, more specific rule as winning for the empty case, because an item that reports a new update time after nothing changed is not unchanged.
-- Field names in a request must match exactly: "Title" with a capital letter is treated as an unknown field and ignored, as the contract says unknown fields are. The Go standard tool for reading requests would otherwise accept it silently.
+- Every successful update sets the item's "last updated" time, including an update that carries no field to change (an empty update, or one whose fields are all empty values or unknown). Such an update leaves the title and done flag as they were; that is what we read "an empty update returns the item unchanged" to mean. The product decision says both that and "every successful update sets the last-updated time"; this reading honours the second rule literally. The alternative is that an empty update leaves the "last updated" time alone too; the owner can switch to it by changing one row of the design (row C-1), and the rows that cite it follow.
+- Adding an item with a done flag that is not true or false (for example the text "yes") is refused, as the product decision states for updates.
+- The design fixes the exact wording of every error message, which the product decision left open, so tests can check them.
+- When a request has several wrong-type fields, the error names the first of them in the request.
 - A request body that is valid but is not a JSON object (for example a list) is refused as the wrong type, and a body followed by extra text is refused as malformed.
 - Time stamps carry fractions of a second, so a change made within the same second as the item's creation still shows a different "last updated" time.
 - Titles are trimmed of all surrounding white space (tabs and line breaks too, not only spaces), on both add and update.
 
 **Honesty points and risks.**
 - The repository readiness scan was not run, so this design relies only on what was read directly from the repository: one router, two tests, one CI check.
-- Builder's own identity may bypass the required check on the main branch, so "merged with the check green" is confirmed after the merge from the check's record, not enforced at merge time.
+- Builder's own identity is allowed to bypass the required check on the main branch, so the merge rule is checked from records, not enforced by the repository: before the merge, the independent verifier reads that the CI check passed on the pull request's final commit; after the merge, the acceptance stage reads the platform's close-out record of the merge to confirm Builder merged it.
+- The Epic's exit goal (the endpoints behave as agreed and merge with the check green, with no human intervention) is traced as follows: the behaviour and merge parts through this Feature's seven criteria; the no-human-intervention part through the record of intervention Findings that the product decision's owner, jerry.yan@accenture.com, keeps. No Story can discharge that part.
 - The service has no limit on request size; that is outside the agreed contract and nothing is deployed, so it is recorded here rather than added.
 
 **What we checked, and what we could not.**
@@ -35,7 +38,7 @@
 - In design: none.
 - Not started: none.
 
-**What happens next.** Design review checks this document; after approval Builder builds the two Stories in one pull request, which merges only with the CI check green, by 21 December 2026.
+**What happens next.** Design review checks this document; after approval Builder builds the two Stories in one pull request, expected to merge with the CI check green by 21 December 2026; the check result and the merge are confirmed from their records as described above.
 
 ## Intent and scope
 
@@ -127,7 +130,7 @@ The message set is closed and listed in §Request outcome table.
 }
 ```
 
-`additionalProperties: true` is the contract's "unknown JSON fields are ignored". A body member named `id`, `created_at` or `updated_at` is an unknown field of the request and is ignored. Key matching is exact and case-sensitive (§Contract readings, row C-2).
+`additionalProperties: true` is the contract's "unknown JSON fields are ignored". A body member named `id`, `created_at` or `updated_at` is an unknown field of the request and is ignored. Key matching follows `encoding/json` struct decoding (§Contract readings, row C-2).
 
 ### OpenAPI description (design contract; not shipped)
 
@@ -195,16 +198,16 @@ Graph Contracts registered for this surface (owner `todo-crud-endpoints`): `cont
 
 ## Request outcome table
 
-This table is the single home of every status code, error message and evaluation order. Rows of one route are evaluated top to bottom and the first matching row decides. "Trim" means Go `strings.TrimSpace`. "Present" means the key exists in the body object with a non-null value.
+This table is the single home of every status code, error message and evaluation order. Rows of one route are evaluated top to bottom and the first matching row decides. "Trim" means Go `strings.TrimSpace`. "Present" means the body object holds a member that `encoding/json` matches to the field (row C-2) with a non-null value. "First wrong-typed member" is the known member (`title` or `completed`) that, in body order, first holds a non-null value of the wrong JSON type; it is the member named by the `*json.UnmarshalTypeError` that `json.Unmarshal` returns when decoding the object into the request struct, which reports the earliest such error.
 
 | Row | Route | Condition | Status | Body | Notes |
 |---|---|---|---|---|---|
 | P1 | `POST /todos` | body is not exactly one valid JSON value (zero bytes, syntax error, or non-white-space text after the value) | 400 | `{"error": "invalid JSON body"}` | |
 | P2 | `POST /todos` | body is valid JSON but not an object (array, string, number, boolean, `null`) | 400 | `{"error": "request body must be a JSON object"}` | |
-| P3 | `POST /todos` | `title` absent or `null` | 400 | `{"error": "title is required"}` | |
-| P4 | `POST /todos` | `title` present and not a JSON string | 400 | `{"error": "title must be a string"}` | |
-| P5 | `POST /todos` | trimmed `title` is empty | 400 | `{"error": "title must not be empty"}` | |
-| P6 | `POST /todos` | `completed` present and not a JSON boolean | 400 | `{"error": "completed must be a boolean"}` | |
+| P3 | `POST /todos` | the first wrong-typed member is `title` (not a JSON string) | 400 | `{"error": "title must be a string"}` | |
+| P4 | `POST /todos` | the first wrong-typed member is `completed` (not a JSON boolean) | 400 | `{"error": "completed must be a boolean"}` | row C-7 |
+| P5 | `POST /todos` | `title` absent or `null` | 400 | `{"error": "title is required"}` | |
+| P6 | `POST /todos` | trimmed `title` is empty | 400 | `{"error": "title must not be empty"}` | |
 | P7 | `POST /todos` | otherwise | 201 | the new Todo | `Location: /todos/{id}`; title stored trimmed; `completed` false unless present; `created_at` = `updated_at` = clock now |
 | L1 | `GET /todos` | always | 200 | JSON array of every Todo in creation order; `[]` when empty | |
 | G1 | `GET /todos/{id}` | `{id}` is not a key of the store (exact string match) | 404 | `{"error": "todo not found"}` | `"01"`, `"abc"`, `"0"` are never keys |
@@ -212,11 +215,11 @@ This table is the single home of every status code, error message and evaluation
 | U1 | `PATCH /todos/{id}` | `{id}` is not a key of the store | 404 | `{"error": "todo not found"}` | decided before the body is read; the body is never validated |
 | U2 | `PATCH /todos/{id}` | body is not exactly one valid JSON value | 400 | `{"error": "invalid JSON body"}` | |
 | U3 | `PATCH /todos/{id}` | body is valid JSON but not an object | 400 | `{"error": "request body must be a JSON object"}` | |
-| U4 | `PATCH /todos/{id}` | `title` present and not a JSON string | 400 | `{"error": "title must be a string"}` | |
-| U5 | `PATCH /todos/{id}` | `title` present and trimmed `title` is empty | 400 | `{"error": "title must not be empty"}` | |
-| U6 | `PATCH /todos/{id}` | `completed` present and not a JSON boolean | 400 | `{"error": "completed must be a boolean"}` | |
+| U4 | `PATCH /todos/{id}` | the first wrong-typed member is `title` (not a JSON string) | 400 | `{"error": "title must be a string"}` | |
+| U5 | `PATCH /todos/{id}` | the first wrong-typed member is `completed` (not a JSON boolean) | 400 | `{"error": "completed must be a boolean"}` | |
+| U6 | `PATCH /todos/{id}` | `title` present and trimmed `title` is empty | 400 | `{"error": "title must not be empty"}` | |
 | U7 | `PATCH /todos/{id}` | the todo was deleted after U1 passed and before the update applied | 404 | `{"error": "todo not found"}` | concurrent DELETE won |
-| U8 | `PATCH /todos/{id}` | neither `title` nor `completed` present | 200 | the Todo, byte-for-byte unchanged | `updated_at` not changed (§Contract readings, row C-1) |
+| U8 | `PATCH /todos/{id}` | neither `title` nor `completed` present (`{}`, all-null, or unknown members only) | 200 | the Todo with `id`, `title`, `completed` and `created_at` unchanged | `updated_at` = clock now (§Contract readings, row C-1) |
 | U9 | `PATCH /todos/{id}` | otherwise | 200 | the updated Todo | present fields applied (title trimmed); `updated_at` = clock now, even when the values equal the old ones |
 | D1 | `DELETE /todos/{id}` | `{id}` is not a key of the store | 404 | `{"error": "todo not found"}` | a repeat DELETE lands here |
 | D2 | `DELETE /todos/{id}` | otherwise | 204 | empty | the id is never issued again |
@@ -233,43 +236,41 @@ handlePatch(w, r):
     if not store.exists(id):                       # store lock taken and released inside
         writeError(w, 404, "todo not found")       # row U1: body never read
         return
-    obj, err := decodeObject(r.Body)               # no store lock held while reading
+    req, err := decodeRequest(r.Body)              # no store lock held while reading
     if err == errSyntax:  writeError(w, 400, "invalid JSON body"); return              # U2
     if err == errNotObj:  writeError(w, 400, "request body must be a JSON object"); return  # U3
+    if err is a type error on "title":     writeError(w, 400, "title must be a string"); return       # U4
+    if err is a type error on "completed": writeError(w, 400, "completed must be a boolean"); return  # U5
     patch := {}
-    if obj has key "title" and obj["title"] != null:
-        if obj["title"] is not a string: writeError(w, 400, "title must be a string"); return     # U4
-        t := TrimSpace(obj["title"])
-        if t == "": writeError(w, 400, "title must not be empty"); return                     # U5
-        patch.title = t
-    if obj has key "completed" and obj["completed"] != null:
-        if obj["completed"] is not a boolean: writeError(w, 400, "completed must be a boolean"); return  # U6
-        patch.completed = obj["completed"]
-    todo, ok := store.update(id, patch)            # lock taken; re-checks existence; sets updated_at only if patch non-empty
+    if req.Title != nil:
+        t := TrimSpace(*req.Title)
+        if t == "": writeError(w, 400, "title must not be empty"); return                     # U6
+        patch.Title = &t
+    patch.Completed = req.Completed                # nil when absent or null
+    todo, ok := store.update(id, patch)            # lock taken; re-checks existence; always sets updated_at
     if not ok: writeError(w, 404, "todo not found"); return                               # U7
     writeJSON(w, 200, todo)                        # U8 / U9
 
 handleCreate(w, r):
-    obj, err := decodeObject(r.Body)
+    req, err := decodeRequest(r.Body)
     if err == errSyntax:  writeError(w, 400, "invalid JSON body"); return              # P1
     if err == errNotObj:  writeError(w, 400, "request body must be a JSON object"); return  # P2
-    if obj lacks "title" or obj["title"] == null: writeError(w, 400, "title is required"); return  # P3
-    if obj["title"] is not a string: writeError(w, 400, "title must be a string"); return          # P4
-    t := TrimSpace(obj["title"])
-    if t == "": writeError(w, 400, "title must not be empty"); return                              # P5
-    completed := false
-    if obj has key "completed" and obj["completed"] != null:
-        if obj["completed"] is not a boolean: writeError(w, 400, "completed must be a boolean"); return  # P6
-        completed = obj["completed"]
+    if err is a type error on "title":     writeError(w, 400, "title must be a string"); return       # P3
+    if err is a type error on "completed": writeError(w, 400, "completed must be a boolean"); return  # P4
+    if req.Title == nil: writeError(w, 400, "title is required"); return                           # P5
+    t := TrimSpace(*req.Title)
+    if t == "": writeError(w, 400, "title must not be empty"); return                              # P6
+    completed := req.Completed != nil and *req.Completed
     todo := store.create(t, completed)
     w.Header().Set("Location", "/todos/" + todo.id)
     writeJSON(w, 201, todo)                        # P7
 
-decodeObject(body):
+decodeRequest(body):                               # request struct: Title *string `json:"title"`, Completed *bool `json:"completed"`
     bytes := readAll(body)
     if bytes is not exactly one JSON value (white space allowed around it): return errSyntax
-    if that value is not an object: return errNotObj
-    return map of key -> raw value, exact (case-sensitive) keys; for a repeated key the last occurrence wins
+    if that value is not an object: return errNotObj   # pre-check: json.Unmarshal of null into a struct is a silent no-op
+    err := json.Unmarshal(bytes, &req)             # default key matching; null leaves a field nil; unknown members ignored
+    return req, err                                # err is nil or the earliest *json.UnmarshalTypeError
 ```
 
 The pseudocode fixes order and outcomes; its helper names and shapes are delegated (§Delegated decisions).
@@ -280,13 +281,14 @@ The PDR fixes the contract; these rows record how this design reads the points i
 
 | Row | Contract text | Reading | Why |
 |---|---|---|---|
-| C-1 | "An empty body `{}` returns 200 with the todo unchanged" and "`updated_at` is set on every successful PATCH" | A PATCH with at least one present field sets `updated_at`, even if the values equal the current ones; a PATCH with no present field (`{}`, all-null, or unknown fields only) changes nothing, `updated_at` included | The empty-body rule is the specific case; an unchanged todo whose `updated_at` moved is not unchanged |
-| C-2 | "Unknown JSON fields are ignored" | Keys match exactly and case-sensitively; `"Title"` is an unknown field and is ignored | Go `encoding/json` struct decoding matches keys case-insensitively, which would make `"Title"` a known field |
+| C-1 | "An empty body `{}` returns 200 with the todo unchanged" and "`updated_at` is set on every successful PATCH" | Every PATCH that returns 200 sets `updated_at` to the clock now, including `{}`, all-null and unknown-members-only bodies and values equal to the current ones; "returns the todo unchanged" means `title` and `completed` are unchanged (`id` and `created_at` never change) | Reads "every successful PATCH" literally, so the rule needs no exception; the alternative (an empty body also leaves `updated_at` alone) is a change to this row and to the rows that cite it (U8, the store's all-nil rule, fc-f1239a3c5408 S2) |
+| C-2 | "Unknown JSON fields are ignored" | The body object is decoded with `json.Unmarshal` into a struct whose fields are `title` (`*string`) and `completed` (`*bool`); key matching is the `encoding/json` default (exact match first, otherwise case-insensitive), and a member that matches neither field is unknown and ignored | The standard decoder already meets the contract; null leaves a pointer nil (absent) and a wrong type is a `*json.UnmarshalTypeError` |
 | C-3 | "Malformed JSON returns 400" | Zero bytes, a syntax error, or trailing non-white-space after the value is malformed (P1, U2); a non-object value is the wrong JSON type for the body (P2, U3) | A `null` or `[]` body is not a request object; treating it as `{}` would turn a client mistake into a silent 200 |
 | C-4 | "non-empty after trimming spaces", "stored trimmed" | Trim is `strings.TrimSpace` (all Unicode white space); PATCH stores the trimmed title as POST does | One trim rule for both writes; a title of tabs is empty |
 | C-5 | "`created_at`/`updated_at`: RFC3339" | UTC, Go layout `time.RFC3339Nano` (the default `time.Time` JSON encoding of a UTC value); valid RFC 3339 | Second precision would make a same-second PATCH indistinguishable from no PATCH |
 | C-6 | "Any id not in the store, numeric or not, returns 404" | Lookup is an exact string match on the path segment; no numeric parse | `"01"` and `"1"` are different strings; only issued ids are keys |
-| C-7 | For a POST, `completed` given with a wrong type | 400 (P6), as PATCH does | The PDR states the wrong-type rule for PATCH; POST takes the same rule so one decoder serves both |
+| C-7 | For a POST, `completed` given with a wrong type | 400 (P4), as PATCH does | The PDR states the wrong-type rule for PATCH; POST takes the same rule so one decoder serves both |
+| C-8 | The PDR orders no two body errors | Type errors are checked before presence and emptiness (P3–P4 before P5–P6, U4–U5 before U6); with two wrong-typed members, the first in body order decides | `json.Unmarshal` reports only the earliest type error and leaves the other field nil, so an absent-looking `title` is known absent only after type errors are excluded |
 
 ## Data model
 
@@ -302,7 +304,7 @@ type todo struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// todoPatch: a nil field is absent. An all-nil patch changes nothing.
+// todoPatch: a nil field is absent. An all-nil patch changes only updated_at.
 type todoPatch struct {
 	Title     *string
 	Completed *bool
@@ -318,9 +320,9 @@ func (s *store) delete(id string) bool              // false when id absent
 
 Store semantics (binding on Story 1, relied on by Story 2):
 
-- `now` is called once per `create` and once per non-empty `update`; its value is stored converted to UTC. Production passes `time.Now`.
+- `now` is called once per `create` and once per `update` that finds the id; its value is stored converted to UTC. Production passes `time.Now`.
 - `create` issues the next id: the decimal rendering of a counter that starts at 1 and increases by 1 on every `create`, never decreases and is never reset; `created_at` and `updated_at` are equal.
-- `update` with an all-nil patch returns the current value unchanged and does not call `now`.
+- `update` applies each non-nil field and sets `updated_at` to `now()`, an all-nil patch included (row C-1); it never changes `id` or `created_at`.
 - The store does no validation and no trimming; the handlers pass only validated, trimmed titles.
 - Every method returns copies; no caller can mutate store state through a returned value.
 
@@ -331,10 +333,10 @@ Store semantics (binding on Story 1, relied on by Story 2):
 - **I-3 Synchronization.** Every read and write of store state happens under the store's single mutex; `go test -race ./...` reports zero races.
 - **I-4 Lock scope.** The store lock is never held while reading a request body or writing a response.
 - **I-5 Errors.** Every error a todo handler writes is `application/json` with the Error body of §Endpoint contract and a message from §Request outcome table; rows R1 and R2 stay ServeMux plain text.
-- **I-6 Timestamps.** `created_at` never changes after create; at create `updated_at` equals `created_at`; `updated_at` changes only per row U9.
+- **I-6 Timestamps.** `created_at` never changes after create; at create `updated_at` equals `created_at`; `updated_at` changes only per rows U8 and U9.
 - **I-7 Titles.** Every stored title is trimmed and non-empty.
 - **I-8 Existing surface.** `func NewRouter() http.Handler` keeps its signature; `GET /health` keeps its behaviour; `TestHealthReturnsOK` and `TestUnknownRouteReturns404` pass unmodified; each `NewRouter()` call owns a new, empty store.
-- **I-9 Dependencies.** Only the Go standard library is imported; `go.mod` gains no `require`; no package is added outside `internal/api`.
+- **I-9 Dependencies and placement.** Every import of a non-test Go file in `internal/api` is a standard-library path (its first path element contains no `.`), so `internal/api` imports no other package of this module and the store and handlers that `NewRouter` serves are declared in package `api`; `go.mod` is unchanged; every Go file this Feature adds or changes is under `internal/api`.
 
 ## Error taxonomy
 
@@ -351,7 +353,7 @@ Store semantics (binding on Story 1, relied on by Story 2):
 - Handlers register on the existing `http.ServeMux` in `internal/api/router.go#NewRouter` with Go 1.22+ method-and-path patterns: `POST /todos`, `GET /todos`, `GET /todos/{id}`, `PATCH /todos/{id}`, `DELETE /todos/{id}`; the path id is read with `r.PathValue("id")`. The existing `GET /health` registration stays.
 - `NewRouter` creates the store, so each router (and each test) starts empty. Tests that need a controlled clock reach the same handlers through an unexported constructor that `NewRouter` delegates to; `NewRouter` itself passes `time.Now`.
 - Responses go through `internal/api/router.go#writeJSON`; its signature and behaviour do not change.
-- Body decoding uses `encoding/json` only and meets rows C-2 and C-3 (exact keys, null as absent, wrong type detected per field, one JSON value per body).
+- Body decoding uses `encoding/json` only and meets rows C-2, C-3 and C-8: a non-object pre-check, then `json.Unmarshal` into the `*string`/`*bool` request struct of the pseudocode, with null as absent, the earliest `*json.UnmarshalTypeError` mapped to its member's message, and one JSON value per body.
 - Code placement: store in `internal/api/store.go`, handlers in `internal/api/todos.go`, registration in `internal/api/router.go`; tests beside them. No other package, file outside `internal/api`, or `go.mod` change. The repository carries no `buildguard/testdata/package_budget.tsv`, so no package is frozen.
 - gofmt-clean, `go vet`-clean; Go 1.24 per `go.mod`.
 
@@ -366,11 +368,11 @@ Both Stories build in one lane and merge in one pull request (PDR: one Feature, 
 
 Story criteria (the WorkPackage `acceptance_criteria` lines; scenarios in §Acceptance criteria):
 
-- **ST-1** (Story 1): the store issues ids "1", "2", "3" in creation order, never re-issues an id after `delete`, lists todos in creation order as a non-nil slice, and an all-nil `update` returns the todo with `updated_at` unchanged.
+- **ST-1** (Story 1): the store issues ids "1", "2", "3" in creation order, never re-issues an id after `delete`, lists todos in creation order as a non-nil slice, and every `update` that finds the id, an all-nil one included, sets `updated_at` to the clock value while an all-nil `update` keeps `title`, `completed` and `created_at`.
 - **ST-2** (Story 1): 50 goroutines each calling `create` 20 times, interleaved with `list`, `get`, `update` and `delete`, finish under `go test -race` with zero races and 1000 distinct ids.
 - **ST-3** (Story 2): `POST /todos`, `GET /todos` and `GET /todos/{id}` return the statuses, bodies and headers of rows P1–P7, L1, G1 and G2 of the request outcome table.
 - **ST-4** (Story 2): `PATCH /todos/{id}` and `DELETE /todos/{id}` return the statuses and bodies of rows U1–U9, D1 and D2, with an unknown id answered 404 before any body check.
-- **ST-5** (Story 2): an unrouted path and a wrong method still get ServeMux plain-text 404 and 405, the two existing router tests pass unmodified, and the module imports only the standard library.
+- **ST-5** (Story 2): an unrouted path and a wrong method still get ServeMux plain-text 404 and 405, the two existing router tests pass unmodified, and every import of a non-test Go file in `internal/api` is a standard-library path, so the store and handlers live in package `api`.
 
 Coverage the Phase 5 cover step records (Story criterion discharges Feature criterion):
 
@@ -382,7 +384,11 @@ Coverage the Phase 5 cover step records (Story criterion discharges Feature crit
 | fc-f1239a3c5408 | ST-1, ST-4 |
 | fc-35a46d6ae709 | ST-1, ST-4 |
 | fc-4de53ee3d606 | ST-2, ST-3, ST-4, ST-5 |
-| fc-8e8ed9eef694 | ST-5 |
+| fc-8e8ed9eef694 | ST-5 (standard library; store and handlers in `internal/api`) |
+
+No Story criterion can discharge the two merge-time clauses of fc-8e8ed9eef694; the Feature criterion carries them directly through two observation rows of §Test plan: "Go Gate check green" through `obs/todo-crud-endpoints/go-gate-green-on-pr-head` (producer `verifier`, before merge) and "merges to main by Builder" through `obs/todo-crud-endpoints/merged-to-main-by-builder` (producer `acceptance_lane`, after merge). Two of the Phase G diff checks of §Test plan (no Go file outside `internal/api`, `go.mod` unchanged) back the placement and standard-library clauses for this Feature's diff.
+
+Epic exit criterion ec-bfdda7f9a2f6 traces to this Feature as follows: its behaviour and merge clauses through the seven Feature criteria above; its no-human-intervention clause through the record of intervention Findings that PDR-todo-crud-endpoint-WNE0's Acceptance Conditions assign to the decision authority (owner jerry.yan@accenture.com). That clause is a property of the whole trial, and no Story discharges it.
 
 ## Acceptance criteria
 
@@ -410,7 +416,7 @@ Feature criteria are referenced by id and their statements are not restated. Sce
 ### fc-f1239a3c5408
 
 - S1 (negative: false): given todo "1" with title "a", completed false and the test clock advanced after create, when a client sends `PATCH /todos/1` with `{"completed": true, "title": null}`, then the response is 200 with title "a", completed true and `updated_at` equal to the advanced clock value.
-- S2 (negative: false): given todo "1" and the test clock advanced after create, when a client sends `PATCH /todos/1` with `{}`, then the response is 200 with a body equal to the Todo before the request, `updated_at` included.
+- S2 (negative: false): given todo "1" and the test clock advanced after create, when a client sends `PATCH /todos/1` with `{}`, then the response is 200 with `id`, `title`, `completed` and `created_at` equal to the Todo before the request and `updated_at` equal to the advanced clock value.
 - S3 (negative: true): given todo "1", when a client sends `PATCH /todos/1` with `{"completed": "yes"}`, then the handler responds 400 with `{"error": "completed must be a boolean"}`.
 - S4 (negative: true): given an empty router, when a client sends `PATCH /todos/7` with the malformed body `{"title":`, then the handler responds 404 with `{"error": "todo not found"}`.
 
@@ -428,9 +434,10 @@ Feature criteria are referenced by id and their statements are not restated. Sce
 
 ### fc-8e8ed9eef694
 
-- S1 (negative: false): given the Feature's pull request, when it merges to main, then the Go Gate check run on its head commit has conclusion success and the merge is performed by Builder's identity.
-- S2 (negative: false): given the merged tree, when the module test reads `go.mod` and every non-test `.go` file in `internal/api`, then `go.mod` has no `require` directive and every import path is a standard-library path.
-- S3 (negative: true): given a change that adds a non-standard-library import in `internal/api`, when the module test runs, then it reports the offending import path and fails.
+- S1 (negative: false): given the Feature's open pull request, when the verifier reads the forge check runs of its head commit, then the check run named Go Gate has conclusion success.
+- S2 (negative: false): given the Feature's pull request merged, when the acceptance lane reads the conductor close-out record of the Feature's merged `autonomous_build` attempt, then the record shows the merge to `main` performed by Builder's identity.
+- S3 (negative: false): given the built tree, when the module test parses every non-test `.go` file in `internal/api`, then every import path's first element contains no `.`.
+- S4 (negative: true): given a change that adds to a non-test file in `internal/api` an import whose first path element contains a `.` (a third-party path, or a package of this module under `github.com/jerryyanmj/todo-api`), when the module test runs, then it reports the offending import path and fails.
 
 ### ST-1
 
@@ -447,7 +454,7 @@ Feature criteria are referenced by id and their statements are not restated. Sce
 
 - S1 (negative: false): given an empty router, when a client sends `POST /todos` with `{"title": "x"}` and then `GET /todos/1`, then the responses are 201 with `Location: /todos/1` and 200 with an equal Todo.
 - S2 (negative: true): given an empty router, when a client sends `POST /todos` with the body `[]`, then the handler responds 400 with `{"error": "request body must be a JSON object"}`.
-- S3 (negative: true): given a router holding no todos, when a client sends `POST /todos` whose only key is the capitalised `{"Title": "x"}`, then the create handler answers 400 with `{"error": "title is required"}`, because that key is unknown.
+- S3 (negative: true): given a router holding no todos, when a client sends `POST /todos` with `{"completed": "yes"}` and no title, then the create handler answers 400 with `{"error": "completed must be a boolean"}`, because type errors are checked before presence (row C-8).
 
 ### ST-4
 
@@ -459,7 +466,7 @@ Feature criteria are referenced by id and their statements are not restated. Sce
 
 - S1 (negative: false): given the changed router, when a client sends `GET /nope`, then the response is 404 with a non-JSON plain-text body.
 - S2 (negative: true): given the changed router, when a client sends `PUT /todos`, then ServeMux responds 405 with an `Allow` header and a plain-text body.
-- S3 (negative: false): given the merged tree, when the module test runs, then every import in `internal/api` is a standard-library path or the module's own path.
+- S3 (negative: false): given the built tree, when the module test runs, then every import of a non-test Go file in `internal/api` has a first path element with no `.`, which admits no package of this module.
 
 ## Test plan
 
@@ -480,7 +487,7 @@ tests:
     layer: unit
     scope: feature
     verifies: [ST-1, fc-f1239a3c5408]
-    asserts: "with an advancing fake clock a non-empty patch sets updated_at to the clock value and keeps created_at, and an all-nil patch leaves updated_at unchanged"
+    asserts: "with an advancing fake clock every update of an existing id, an all-nil patch included, sets updated_at to the clock value and keeps id and created_at, and an all-nil patch keeps title and completed"
   - id: internal/api#TestStoreConcurrentAccess
     layer: unit
     scope: feature
@@ -495,7 +502,7 @@ tests:
     layer: component
     scope: feature
     verifies: [ST-3, fc-089ed27aeddb, fc-4de53ee3d606]
-    asserts: "each body of rows P1 to P6 (empty, malformed, trailing text, non-object, missing, null, non-string, blank title, Title key, non-boolean completed) returns 400 with the pinned JSON error message"
+    asserts: "each body of rows P1 to P6 (empty, malformed, trailing text, non-object, non-string title, non-boolean completed, both wrong-typed in either order, missing or null title, blank title) returns 400 with the pinned JSON error message"
   - id: internal/api#TestListTodos
     layer: component
     scope: feature
@@ -510,7 +517,7 @@ tests:
     layer: component
     scope: feature
     verifies: [ST-4, fc-f1239a3c5408, fc-4de53ee3d606]
-    asserts: "PATCH applies title and completed independently, treats null as absent, trims the title, sets updated_at from the test clock, and returns the todo unchanged for an empty or unknown-fields-only body"
+    asserts: "PATCH applies title and completed independently, treats null as absent, trims the title, sets updated_at from the test clock on every 200, and keeps id, title, completed and created_at for an empty, all-null or unknown-fields-only body"
   - id: internal/api#TestPatchTodoRejectsInvalidBodies
     layer: component
     scope: feature
@@ -550,21 +557,38 @@ tests:
     layer: contract
     scope: feature
     verifies: [ST-5, fc-8e8ed9eef694]
-    asserts: "go.mod carries no require directive and every import of every non-test Go file in internal/api is a standard-library path or the module's own path"
-  - id: obs/todo-crud-endpoints/go-gate-green-at-merge
+    asserts: "every import of every non-test Go file in internal/api has a first path element with no dot, so the package imports only the standard library and no other package of this module"
+  - id: obs/todo-crud-endpoints/go-gate-green-on-pr-head
     kind: observation
     scope: feature
     verifies: [fc-8e8ed9eef694, fc-4de53ee3d606]
-    asserts: "the Feature's pull request merged to main by Builder's identity with the Go Gate check concluded success on its head commit"
+    asserts: "before merge, the Go Gate check run on the head commit of the Feature's pull request has concluded success"
     producer: verifier
-    evidence: "the forge check-run record named Go Gate with conclusion success on the merged pull request's head commit, and the pull request's merged-by identity"
+    evidence: "the forge check-run record named Go Gate on the pull request's head commit, with conclusion success"
+  - id: obs/todo-crud-endpoints/merged-to-main-by-builder
+    kind: observation
+    scope: feature
+    verifies: [fc-8e8ed9eef694]
+    asserts: "after merge, the Feature's pull request is merged to main and the merging identity is Builder's"
+    producer: acceptance_lane
+    evidence: "graph fact: the conductor close-out record of the Feature's merged autonomous_build attempt, naming the merge commit on main and the merging identity"
 ```
 
-`TestHealthReturnsOK` and `TestUnknownRouteReturns404` already exist and are planned here as regression rows; no lane edits them. The "existing tests unmodified" part of I-8 is a diff check, not a row: the build lane confirms at Phase G with `git diff` against the merge base that `internal/api/router_test.go` is unchanged.
+`TestHealthReturnsOK` and `TestUnknownRouteReturns404` already exist and are planned here as regression rows; no lane edits them.
+
+Phase G diff checks (one-time, run by the build lane with `git diff --name-only` against the merge base, recorded, and checked again at review; never shipped as tests):
+
+- `internal/api/router_test.go` is unchanged (I-8, existing tests unmodified).
+- `go.mod` is unchanged and no `go.sum` is added (I-9).
+- every added or changed `.go` path starts with `internal/api/` (I-9, placement clause of fc-8e8ed9eef694).
+
+`TestModuleUsesStandardLibraryOnly` is trial-scoped: it encodes the PDR's "use only the Go standard library" constraint for this Feature's package only. It reads non-test files of `internal/api` and nothing else, never `go.mod`, so a later Feature that adds a dependency elsewhere in the module leaves it green.
+
+Binding of the two observation rows (*Where a runtime fact binds*). Both facts are records, not signals of a running system, so neither needs an Operational design signal or a Sign-off binding. `go-gate-green-on-pr-head` is read by the verifier before the merge, from the forge check-run record that exists once Go Gate finishes on the head commit; it asserts nothing about the merge. `merged-to-main-by-builder` is a fact that exists only after the merge: the conductor writes its close-out record of the `autonomous_build` attempt when the merge lands, and the acceptance stage runs after that close-out, so the acceptance lane reads an existing machine-written graph fact and produces none. No person confirms either fact.
 
 ## Operational design
 
-NONE - NO RUNTIME SURFACE: this Feature deploys nothing (deployment is excluded by PDR-todo-crud-endpoint-WNE0), so there is no running environment, log sink, metric or health endpoint for a watcher to read; its only evidence is the pull request's Go Gate run, which the test plan's observation row reads from the forge check-run record.
+NONE - NO RUNTIME SURFACE: this Feature deploys nothing (deployment is excluded by PDR-todo-crud-endpoint-WNE0), so there is no running environment, log sink, metric or health endpoint for a watcher to read; its only post-build evidence is two records the test plan's observation rows read: the Go Gate check-run record on the pull request's head commit (verifier, before merge) and the conductor close-out record of the merge (acceptance lane, after merge).
 
 ## Deployment and environment configuration
 
@@ -599,9 +623,11 @@ NONE - NO REGISTER BINDINGS
 ## Delegated decisions
 
 - Mutex kind (`sync.Mutex` or `sync.RWMutex`) — bounded by I-3 and I-4 and a zero-race `go test -race` run.
-- Store internals (map plus order slice, slice plus index, or other) — bounded by I-1, I-2 and the §Data model semantics; `list` may cost time linear in the store size.
+- Store internals (map plus order slice, slice plus index, or other) — bounded by I-1, I-2 and the §Data model semantics; `list` is allowed to cost time linear in the store size.
 - Counter type — bounded by I-1: decimal rendering without leading zeros starting at "1".
-- Body decoding technique (`map[string]json.RawMessage`, `json.Decoder` with `Token`, or other) — bounded by rows C-2 and C-3 and the evaluation order of the PATCH and POST pseudocode.
+- How the non-object pre-check and the one-value check are made (`json.Valid` plus first non-space byte `{`, a `json.Decoder` with `More`, or other) and how the request struct is named — bounded by rows C-2, C-3 and C-8: the request struct holds `*string` `title` and `*bool` `completed`, decoding is `encoding/json` with default key matching, and the outcome order is the PATCH and POST pseudocode's.
+- How the type error is mapped to its member (`errors.As` to `*json.UnmarshalTypeError` and its `Field` value, or other) — bounded by rows P3, P4, U4 and U5 and row C-8.
+- How `TestModuleUsesStandardLibraryOnly` lists and parses files (`go/parser` with `parser.ImportsOnly` over a directory listing, or other) — bounded by I-9's predicate (first path element contains no `.`), non-test `.go` files of `internal/api` only, no read of `go.mod`, and no `go` command or network call.
 - Error-writing helper name and shape — bounded by I-5; it calls `writeJSON` and adds no header beyond it.
 - How "exists" is checked before reading the PATCH body (`get` or a dedicated method) — bounded by row U1 and I-4; it adds no exported symbol.
 - The unexported clock-injecting router constructor's name and signature — bounded by I-8: `NewRouter()` keeps its signature and passes `time.Now`.
@@ -613,9 +639,9 @@ NONE - NO REGISTER BINDINGS
 ## Assumptions and risks
 
 - **Readiness not scanned.** Facts come from direct reads (§Architecture verification); a readiness gap in the checkout (for example a missing toolchain on the runner) would surface at build, not here.
-- **Merge check bypass.** Builder's GitHub identity may bypass the required Go Gate check on main (brief); the observation row reads the check-run conclusion after merge, so a bypassed red merge is detected, not prevented.
+- **Merge check bypass.** Builder's GitHub identity is allowed to bypass the required Go Gate check on main (brief). The verifier reads the Go Gate conclusion on the pull request's head commit before merge, and the acceptance lane reads the conductor close-out record after merge; a merge whose head commit lacks a green Go Gate is therefore detected, not prevented.
 - **Unbounded request body.** No size cap exists, by the PDR's "no validation beyond the contract" and "no deployment"; a body is read in full into memory.
-- **C-1 reading.** If the PDR owner reads "every successful PATCH" as including `{}`, rows U8 and C-1 change and one scenario of fc-f1239a3c5408 flips; the change is local to the store's all-nil rule.
+- **C-1 reading.** This design sets `updated_at` on every 200 PATCH, `{}` included, and reads "returns the todo unchanged" as `title` and `completed` unchanged. If the PDR owner reads the empty-body rule as also leaving `updated_at` alone, the owner flips row C-1; U8, the store's all-nil rule, fc-f1239a3c5408 S2 and the `TestStoreUpdateTimestamps` and `TestPatchTodo` rows follow it, and nothing else changes.
 
 ## Architecture verification
 
@@ -637,3 +663,4 @@ NONE - NO REGISTER BINDINGS
 <!-- arc-ledger:v1 -->
 | Round | Attempt key | Started (UTC) | SDD bytes before | SDD bytes after | Findings closed | Findings opened |
 |---|---|---|---|---|---|---|
+| 1 | attempt:todo-crud-endpoints:design_author:w1:a1 | 2026-12-14T04:30:22Z | 46347 | 54011 | 8 | 0 |
