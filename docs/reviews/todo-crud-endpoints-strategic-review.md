@@ -109,3 +109,31 @@ It is plain and short, and more honest than in round 1. It covers the merge-bypa
 ### Findings this round
 
 - Finding-client-summary-says-355R (low, contradiction, fix_locus design): the client summary claims the design "contradicts nothing" in the endpoint contract while C-1 bends one of the contract's conflicting PATCH `{}` sentences. Recommendation: in `docs/sdd/todo-crud-endpoints-sdd.md` §Summary for the client, reword the Decisions line to say the design implements the contract and, where two sentences conflict (empty update), follows the first judgment call's reading, which the owner confirms or flips at design approval.
+
+## Re-review round 2
+
+**Scope:** converge re-review of `git diff 991e319 c83a328 -- docs/sdd/todo-crud-endpoints-sdd.md` (commits 4aa7205, d13fd9e, c83a328): the client summary, the re-binding of the merge observation to `producer: integration_verify`, the transcription of minted Story criterion ids, the rewritten acceptance scenarios, and the corrected C-8 rationale. I read only the changed sections and the locus of Finding-client-summary-says-355R. That finding was still `OPEN` in the graph when I read it (`query_node`), and I leave it open for the lane to resolve.
+
+**Verdict: strategic: ALIGNED.** Finding-client-summary-says-355R is fixed. The client summary is still plain and honest, and it agrees with the SDD body. No new finding. The only strategic item left is the owner confirming or flipping C-1 at design approval. That approval step already exists, and the SDD names it.
+
+| Finding | Severity | Round-2 status | Evidence |
+|---|---|---|---|
+| Finding-client-summary-says-355R | low | FIXED | The Decisions line no longer says `implements its endpoint contract exactly and contradicts nothing in it`. It now reads: `this design implements its endpoint contract, but two of its sentences about an update with an empty body {} ("returns the item unchanged" and "last updated is set on every successful update") pull against each other; the design reads "unchanged" as title and done-flag unchanged and still sets the last-updated time, and the owner may choose the other reading (contract reading C-1).` This matches the first judgment call, row C-1 and U8. |
+
+### Client summary after the changes
+
+- **Honest and consistent.** The merge bullet now matches §Test plan line 591, §Operational design and §Risks "Merge check bypass". The verifier reads Go Gate on the head commit before the merge. After the merge, the Epic integration verification records who merged from the forge's merged pull-request record (backed up by the conductor close-out record), and the acceptance stage reads that record. "Detected, not prevented" still holds everywhere it appears. "What happens next" (`confirmed from their records as described above`) still points at that bullet correctly.
+- **Plain.** The merge bullet is now one long sentence and adds the phrase "the Epic's integration check". It can still be read without internal terms. Shortening it is optional and not a finding.
+- **One wording drift, not a finding.** Scenario S2 of fc-8e8ed9eef694 still says `the acceptance lane reads the conductor close-out record ... then the record shows the merge to main performed by Builder's identity`. The summary and line 591 say the acceptance lane reads the integration-verify observation, which uses the close-out record as backing evidence. These do not conflict, because the same graph fact backs both paths. The scenario text is transcribed from the minted criterion (d13fd9e, criterion revision 2), so making it match the new binding would need a criterion revision, not an SDD edit. The lane may align the two at Phase 5 if it wants to. The owner sees the same claim either way.
+- **Dependency worth noting (Reviewer A's lens, mentioned once).** The after-merge fact now depends on the Epic's integration verification running for this single-member Epic. If that stage does not run for single-member Epics, the S2 evidence would still be available directly from the close-out record. So there is no strategic exposure, and I raise no finding.
+
+### Scope check
+
+- **Re-binding to `integration_verify`.** This only moves which surface records an after-merge fact. It adds no product behaviour, file, dependency or deployed surface. The NONE escape in §Operational design is still true.
+- **Minted Story criterion ids (st-…).** The ids are renamed and the statements are unchanged. The coverage table maps the same Story criteria to the same Feature criteria as in round 1.
+- **Rewritten scenarios.** Each `negative: true` scenario now states the forbidden outcome, and new positive scenarios cover what were negative 400/404 cases. Every scenario is still inside the request outcome table and the PDR contract. The extra scenarios (st-0022d0091b9f S3 all-nil update, st-d909e0c823c0 S4 404-before-validation, st-f789b50d73ae S4 non-JSON fallbacks) repeat rules already pinned in round 1 (U8, U1, ServeMux fallbacks). No widening.
+- **C-8 rationale.** This is a factual fix: a wrong-typed member decodes to a non-nil zero value, so type is checked before emptiness. The behaviour is unchanged. My round-1 note quoted the old wording (`leaves the field nil`). The corrected reason supports the same ordering more strongly.
+
+### Findings this round
+
+None new.
