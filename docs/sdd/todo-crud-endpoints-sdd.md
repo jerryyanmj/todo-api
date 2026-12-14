@@ -361,30 +361,30 @@ Store semantics (binding on Story 1, relied on by Story 2):
 
 | # | Story | Delivers | owns_files | Depends on | Story criteria |
 |---|---|---|---|---|---|
-| 1 | In-memory todo store | The store type of §Data model with its unit tests | `internal/api/store.go`, `internal/api/store_test.go` | — | ST-1, ST-2 |
-| 2 | Todo web endpoints and their tests | The five handlers, their registration in the router, and the handler, router and module tests | `internal/api/todos.go`, `internal/api/todos_test.go`, `internal/api/module_test.go`, `internal/api/router.go` | 1 | ST-3, ST-4, ST-5 |
+| 1 | In-memory todo store | The store type of §Data model with its unit tests | `internal/api/store.go`, `internal/api/store_test.go` | — | st-0022d0091b9f, st-3fb56cf54449 |
+| 2 | Todo web endpoints and their tests | The five handlers, their registration in the router, and the handler, router and module tests | `internal/api/todos.go`, `internal/api/todos_test.go`, `internal/api/module_test.go`, `internal/api/router.go` | 1 | st-baa580e49774, st-d909e0c823c0, st-f789b50d73ae |
 
 Both Stories build in one lane and merge in one pull request (PDR: one Feature, one pull request); the dependency is build order only. `internal/api/router_test.go` is read, never edited.
 
 Story criteria (the WorkPackage `acceptance_criteria` lines; scenarios in §Acceptance criteria):
 
-- **ST-1** (Story 1): the store issues ids "1", "2", "3" in creation order, never re-issues an id after `delete`, lists todos in creation order as a non-nil slice, and every `update` that finds the id, an all-nil one included, sets `updated_at` to the clock value while an all-nil `update` keeps `title`, `completed` and `created_at`.
-- **ST-2** (Story 1): 50 goroutines each calling `create` 20 times, interleaved with `list`, `get`, `update` and `delete`, finish under `go test -race` with zero races and 1000 distinct ids.
-- **ST-3** (Story 2): `POST /todos`, `GET /todos` and `GET /todos/{id}` return the statuses, bodies and headers of rows P1–P7, L1, G1 and G2 of the request outcome table.
-- **ST-4** (Story 2): `PATCH /todos/{id}` and `DELETE /todos/{id}` return the statuses and bodies of rows U1–U9, D1 and D2, with an unknown id answered 404 before any body check.
-- **ST-5** (Story 2): an unrouted path and a wrong method still get ServeMux plain-text 404 and 405, the two existing router tests pass unmodified, and every import of a non-test Go file in `internal/api` is a standard-library path, so the store and handlers live in package `api`.
+- **st-0022d0091b9f** (Story 1, formerly ST-1): the store issues ids "1", "2", "3" in creation order, never re-issues an id after `delete`, lists todos in creation order as a non-nil slice, and every `update` that finds the id, an all-nil one included, sets `updated_at` to the clock value while an all-nil `update` keeps `title`, `completed` and `created_at`.
+- **st-3fb56cf54449** (Story 1, formerly ST-2): 50 goroutines each calling `create` 20 times, interleaved with `list`, `get`, `update` and `delete`, finish under `go test -race` with zero races and 1000 distinct ids.
+- **st-baa580e49774** (Story 2, formerly ST-3): `POST /todos`, `GET /todos` and `GET /todos/{id}` return the statuses, bodies and headers of rows P1–P7, L1, G1 and G2 of the request outcome table.
+- **st-d909e0c823c0** (Story 2, formerly ST-4): `PATCH /todos/{id}` and `DELETE /todos/{id}` return the statuses and bodies of rows U1–U9, D1 and D2, with an unknown id answered 404 before any body check.
+- **st-f789b50d73ae** (Story 2, formerly ST-5): an unrouted path and a wrong method still get ServeMux plain-text 404 and 405, the two existing router tests pass unmodified, and every import of a non-test Go file in `internal/api` is a standard-library path, so the store and handlers live in package `api`.
 
 Coverage the Phase 5 cover step records (Story criterion discharges Feature criterion):
 
 | Feature criterion | Discharged by |
 |---|---|
-| fc-089ed27aeddb | ST-3 |
-| fc-a1acaeb7f25f | ST-1, ST-3 |
-| fc-0b44a5cc5239 | ST-3 |
-| fc-f1239a3c5408 | ST-1, ST-4 |
-| fc-35a46d6ae709 | ST-1, ST-4 |
-| fc-4de53ee3d606 | ST-2, ST-3, ST-4, ST-5 |
-| fc-8e8ed9eef694 | ST-5 (standard library; store and handlers in `internal/api`) |
+| fc-089ed27aeddb | st-baa580e49774 |
+| fc-a1acaeb7f25f | st-0022d0091b9f, st-baa580e49774 |
+| fc-0b44a5cc5239 | st-baa580e49774 |
+| fc-f1239a3c5408 | st-0022d0091b9f, st-d909e0c823c0 |
+| fc-35a46d6ae709 | st-0022d0091b9f, st-d909e0c823c0 |
+| fc-4de53ee3d606 | st-3fb56cf54449, st-baa580e49774, st-d909e0c823c0, st-f789b50d73ae |
+| fc-8e8ed9eef694 | st-f789b50d73ae (standard library; store and handlers in `internal/api`) |
 
 No Story criterion can discharge the two merge-time clauses of fc-8e8ed9eef694; the Feature criterion carries them directly through two observation rows of §Test plan: "Go Gate check green" through `obs/todo-crud-endpoints/go-gate-green-on-pr-head` (producer `verifier`, before merge) and "merges to main by Builder" through `obs/todo-crud-endpoints/merged-to-main-by-builder` (producer `acceptance_lane`, after merge). Two of the Phase G diff checks of §Test plan (no Go file outside `internal/api`, `go.mod` unchanged) back the placement and standard-library clauses for this Feature's diff.
 
@@ -398,8 +398,8 @@ Feature criteria are referenced by id and their statements are not restated. Sce
 
 - S1 (negative: false): given an empty router, when a client sends `POST /todos` with `{"title": "  buy milk  "}`, then the response is 201 with `Location: /todos/1` and a Todo body whose `id` is `"1"`, `title` is `"buy milk"`, `completed` is false and `created_at` equals `updated_at`.
 - S2 (negative: false): given an empty router, when a client sends `POST /todos` with `{"title": "a", "completed": true, "id": "99"}`, then the response is 201 with `id` `"1"` and `completed` true.
-- S3 (negative: true): given an empty router, when a client sends `POST /todos` with `{"title": "   "}`, then the handler responds 400 with `{"error": "title must not be empty"}`.
-- S4 (negative: true): given an empty router, when a client sends `POST /todos` with `{}`, then the handler responds 400 with `{"error": "title is required"}`.
+- S3 (negative: false): given an empty router, when a client sends `POST /todos` with `{"title": "   "}`, then the handler responds 400 with `{"error": "title must not be empty"}`.
+- S4 (negative: false): given an empty router, when a client sends `POST /todos` with `{}`, then the handler responds 400 with `{"error": "title is required"}`.
 
 ### fc-a1acaeb7f25f
 
@@ -410,21 +410,21 @@ Feature criteria are referenced by id and their statements are not restated. Sce
 ### fc-0b44a5cc5239
 
 - S1 (negative: false): given todo "1" exists, when a client sends `GET /todos/1`, then the response is 200 with the same Todo the create returned.
-- S2 (negative: true): given todo "1" exists, when a client sends `GET /todos/01`, then the handler responds 404 with `{"error": "todo not found"}`.
-- S3 (negative: true): given an empty router, when a client sends `GET /todos/abc`, then the handler responds 404 with `{"error": "todo not found"}`.
+- S2 (negative: false): given todo "1" exists, when a client sends `GET /todos/01`, then the handler responds 404 with `{"error": "todo not found"}`.
+- S3 (negative: false): given an empty router, when a client sends `GET /todos/abc`, then the handler responds 404 with `{"error": "todo not found"}`.
 
 ### fc-f1239a3c5408
 
 - S1 (negative: false): given todo "1" with title "a", completed false and the test clock advanced after create, when a client sends `PATCH /todos/1` with `{"completed": true, "title": null}`, then the response is 200 with title "a", completed true and `updated_at` equal to the advanced clock value.
 - S2 (negative: false): given todo "1" and the test clock advanced after create, when a client sends `PATCH /todos/1` with `{}`, then the response is 200 with `id`, `title`, `completed` and `created_at` equal to the Todo before the request and `updated_at` equal to the advanced clock value.
-- S3 (negative: true): given todo "1", when a client sends `PATCH /todos/1` with `{"completed": "yes"}`, then the handler responds 400 with `{"error": "completed must be a boolean"}`.
-- S4 (negative: true): given an empty router, when a client sends `PATCH /todos/7` with the malformed body `{"title":`, then the handler responds 404 with `{"error": "todo not found"}`.
+- S3 (negative: false): given todo "1", when a client sends `PATCH /todos/1` with `{"completed": "yes"}`, then the handler responds 400 with `{"error": "completed must be a boolean"}`.
+- S4 (negative: false): given an empty router, when a client sends `PATCH /todos/7` with the malformed body `{"title":`, then the handler responds 404 with `{"error": "todo not found"}`.
 
 ### fc-35a46d6ae709
 
 - S1 (negative: false): given todo "1", when a client sends `DELETE /todos/1`, then the response is 204 with an empty body and a following `GET /todos/1` returns 404.
 - S2 (negative: false): given todos "1" and "2" created and "2" deleted, when a client sends `POST /todos` with `{"title": "c"}`, then the new todo's id is `"3"`.
-- S3 (negative: true): given todo "1" already deleted, when a client sends `DELETE /todos/1` again, then the handler responds 404 with `{"error": "todo not found"}`.
+- S3 (negative: false): given todo "1" already deleted, when a client sends `DELETE /todos/1` again, then the handler responds 404 with `{"error": "todo not found"}`.
 
 ### fc-4de53ee3d606
 
@@ -439,33 +439,33 @@ Feature criteria are referenced by id and their statements are not restated. Sce
 - S3 (negative: false): given the built tree, when the module test parses every non-test `.go` file in `internal/api`, then every import path's first element contains no `.`.
 - S4 (negative: true): given a change that adds to a non-test file in `internal/api` an import whose first path element contains a `.` (a third-party path, or a package of this module under `github.com/jerryyanmj/todo-api`), when the module test runs, then it reports the offending import path and fails.
 
-### ST-1
+### st-0022d0091b9f
 
 - S1 (negative: false): given `newStore` with a fixed clock, when `create` is called three times, then the ids are "1", "2", "3" and `list` returns them in that order.
 - S2 (negative: false): given a new store, when `list` is called, then it returns a non-nil slice of length 0.
-- S3 (negative: true): given todo "2" deleted from the store, when `get("2")` and `delete("2")` are called, then both report not found (false).
+- S3 (negative: false): given todo "2" deleted from the store, when `get("2")` and `delete("2")` are called, then both report not found (false).
 
-### ST-2
+### st-3fb56cf54449
 
 - S1 (negative: false): given one store and 50 goroutines each calling `create` 20 times while others call `list`, `get`, `update` and `delete`, when all goroutines finish, then 1000 distinct ids were issued and the highest is "1000".
 - S2 (negative: true): given the same workload, when it runs under `go test -race`, then any unsynchronized access makes the race detector report a data race and fail the run.
 
-### ST-3
+### st-baa580e49774
 
 - S1 (negative: false): given an empty router, when a client sends `POST /todos` with `{"title": "x"}` and then `GET /todos/1`, then the responses are 201 with `Location: /todos/1` and 200 with an equal Todo.
-- S2 (negative: true): given an empty router, when a client sends `POST /todos` with the body `[]`, then the handler responds 400 with `{"error": "request body must be a JSON object"}`.
-- S3 (negative: true): given a router holding no todos, when a client sends `POST /todos` with `{"completed": "yes"}` and no title, then the create handler answers 400 with `{"error": "completed must be a boolean"}`, because type errors are checked before presence (row C-8).
+- S2 (negative: false): given an empty router, when a client sends `POST /todos` with the body `[]`, then the handler responds 400 with `{"error": "request body must be a JSON object"}`.
+- S3 (negative: false): given a router holding no todos, when a client sends `POST /todos` with `{"completed": "yes"}` and no title, then the create handler answers 400 with `{"error": "completed must be a boolean"}`, because type errors are checked before presence (row C-8).
 
-### ST-4
+### st-d909e0c823c0
 
 - S1 (negative: false): given todo "1" with title "a", when a client sends `PATCH /todos/1` with `{"title": "  b  "}`, then the response is 200 with title "b".
-- S2 (negative: true): given todo "1", when a client sends `PATCH /todos/1` with `{"title": " "}`, then the handler responds 400 with `{"error": "title must not be empty"}`.
-- S3 (negative: true): given a store that never issued id "5", when `DELETE /todos/5` arrives, then the delete handler answers 404 with `{"error": "todo not found"}`.
+- S2 (negative: false): given todo "1", when a client sends `PATCH /todos/1` with `{"title": " "}`, then the handler responds 400 with `{"error": "title must not be empty"}`.
+- S3 (negative: false): given a store that never issued id "5", when `DELETE /todos/5` arrives, then the delete handler answers 404 with `{"error": "todo not found"}`.
 
-### ST-5
+### st-f789b50d73ae
 
 - S1 (negative: false): given the changed router, when a client sends `GET /nope`, then the response is 404 with a non-JSON plain-text body.
-- S2 (negative: true): given the changed router, when a client sends `PUT /todos`, then ServeMux responds 405 with an `Allow` header and a plain-text body.
+- S2 (negative: false): given the changed router, when a client sends `PUT /todos`, then ServeMux responds 405 with an `Allow` header and a plain-text body.
 - S3 (negative: false): given the built tree, when the module test runs, then every import of a non-test Go file in `internal/api` has a first path element with no `.`, which admits no package of this module.
 
 ## Test plan
@@ -476,87 +476,87 @@ tests:
   - id: internal/api#TestStoreCreateAssignsSequentialIDs
     layer: unit
     scope: feature
-    verifies: [ST-1, fc-a1acaeb7f25f]
+    verifies: [st-0022d0091b9f, fc-a1acaeb7f25f]
     asserts: "three creates on a new store yield ids 1, 2, 3 with created_at equal to updated_at, and list returns them in creation order as a non-nil slice"
   - id: internal/api#TestStoreDeletedIDsAreNeverReused
     layer: unit
     scope: feature
-    verifies: [ST-1, fc-35a46d6ae709]
+    verifies: [st-0022d0091b9f, fc-35a46d6ae709]
     asserts: "after deleting the highest id the next create issues the following number, and get and delete report false for the deleted id"
   - id: internal/api#TestStoreUpdateTimestamps
     layer: unit
     scope: feature
-    verifies: [ST-1, fc-f1239a3c5408]
+    verifies: [st-0022d0091b9f, fc-f1239a3c5408]
     asserts: "with an advancing fake clock every update of an existing id, an all-nil patch included, sets updated_at to the clock value and keeps id and created_at, and an all-nil patch keeps title and completed"
   - id: internal/api#TestStoreConcurrentAccess
     layer: unit
     scope: feature
-    verifies: [ST-2, fc-4de53ee3d606]
+    verifies: [st-3fb56cf54449, fc-4de53ee3d606]
     asserts: "50 goroutines each creating 20 todos, interleaved with list, get, update and delete, produce 1000 distinct ids with no race reported under go test -race"
   - id: internal/api#TestCreateTodo
     layer: component
     scope: feature
-    verifies: [ST-3, fc-089ed27aeddb, fc-4de53ee3d606]
+    verifies: [st-baa580e49774, fc-089ed27aeddb, fc-4de53ee3d606]
     asserts: "POST /todos through NewRouter returns 201, Location /todos/{id}, a trimmed title, completed defaulting to false or taken from the body, and ignores client-sent id"
   - id: internal/api#TestCreateTodoRejectsInvalidBodies
     layer: component
     scope: feature
-    verifies: [ST-3, fc-089ed27aeddb, fc-4de53ee3d606]
+    verifies: [st-baa580e49774, fc-089ed27aeddb, fc-4de53ee3d606]
     asserts: "each body of rows P1 to P6 (empty, malformed, trailing text, non-object, non-string title, non-boolean completed, both wrong-typed in either order, missing or null title, blank title) returns 400 with the pinned JSON error message"
   - id: internal/api#TestListTodos
     layer: component
     scope: feature
-    verifies: [ST-3, fc-a1acaeb7f25f, fc-4de53ee3d606]
+    verifies: [st-baa580e49774, fc-a1acaeb7f25f, fc-4de53ee3d606]
     asserts: "GET /todos on an empty router returns 200 with a body starting with [ and, after creates and a delete, returns the remaining todos in creation order"
   - id: internal/api#TestGetTodo
     layer: component
     scope: feature
-    verifies: [ST-3, fc-0b44a5cc5239, fc-4de53ee3d606]
+    verifies: [st-baa580e49774, fc-0b44a5cc5239, fc-4de53ee3d606]
     asserts: "GET /todos/{id} returns 200 with the created todo and 404 with the todo-not-found JSON error for ids 01, abc, 0 and a deleted id"
   - id: internal/api#TestPatchTodo
     layer: component
     scope: feature
-    verifies: [ST-4, fc-f1239a3c5408, fc-4de53ee3d606]
+    verifies: [st-d909e0c823c0, fc-f1239a3c5408, fc-4de53ee3d606]
     asserts: "PATCH applies title and completed independently, treats null as absent, trims the title, sets updated_at from the test clock on every 200, and keeps id, title, completed and created_at for an empty, all-null or unknown-fields-only body"
   - id: internal/api#TestPatchTodoRejectsInvalidBodies
     layer: component
     scope: feature
-    verifies: [ST-4, fc-f1239a3c5408, fc-4de53ee3d606]
+    verifies: [st-d909e0c823c0, fc-f1239a3c5408, fc-4de53ee3d606]
     asserts: "each body of rows U2 to U6 sent to an existing id returns 400 with the pinned JSON error message and leaves the stored todo unchanged"
   - id: internal/api#TestPatchUnknownIDReturns404BeforeValidation
     layer: component
     scope: feature
-    verifies: [ST-4, fc-f1239a3c5408, fc-4de53ee3d606]
+    verifies: [st-d909e0c823c0, fc-f1239a3c5408, fc-4de53ee3d606]
     asserts: "PATCH on an unknown id returns 404 todo not found for a valid body, a malformed body and a wrong-type body alike"
   - id: internal/api#TestDeleteTodo
     layer: component
     scope: feature
-    verifies: [ST-4, fc-35a46d6ae709, fc-4de53ee3d606]
+    verifies: [st-d909e0c823c0, fc-35a46d6ae709, fc-4de53ee3d606]
     asserts: "DELETE returns 204 with an empty body, a repeat returns 404 with the JSON error, and the next create issues a fresh id"
   - id: internal/api#TestRouterFallbacksStayPlainText
     layer: component
     scope: feature
-    verifies: [ST-5, fc-4de53ee3d606]
+    verifies: [st-f789b50d73ae, fc-4de53ee3d606]
     asserts: "GET /todos/ and GET /todos/1/x return the ServeMux plain-text 404 and PUT /todos returns 405 with an Allow header, none with a JSON content type"
   - id: internal/api#TestConcurrentRequests
     layer: component
     scope: feature
-    verifies: [ST-3, ST-4, fc-4de53ee3d606]
+    verifies: [st-baa580e49774, st-d909e0c823c0, fc-4de53ee3d606]
     asserts: "parallel POST, GET, PATCH and DELETE requests through one router finish under go test -race with distinct ids for every 201"
   - id: internal/api#TestHealthReturnsOK
     layer: component
     scope: feature
-    verifies: [ST-5, fc-4de53ee3d606]
+    verifies: [st-f789b50d73ae, fc-4de53ee3d606]
     asserts: "the existing health test, unmodified, still gets 200 and status ok from GET /health on the changed router"
   - id: internal/api#TestUnknownRouteReturns404
     layer: component
     scope: feature
-    verifies: [ST-5, fc-4de53ee3d606]
+    verifies: [st-f789b50d73ae, fc-4de53ee3d606]
     asserts: "the existing unknown-route test, unmodified, still gets the router's 404 for GET /nope on the changed router"
   - id: internal/api#TestModuleUsesStandardLibraryOnly
     layer: contract
     scope: feature
-    verifies: [ST-5, fc-8e8ed9eef694]
+    verifies: [st-f789b50d73ae, fc-8e8ed9eef694]
     asserts: "every import of every non-test Go file in internal/api has a first path element with no dot, so the package imports only the standard library and no other package of this module"
   - id: obs/todo-crud-endpoints/go-gate-green-on-pr-head
     kind: observation
