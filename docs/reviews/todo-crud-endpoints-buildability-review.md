@@ -44,13 +44,13 @@ The SDD uses "may" in three places: line 23 "identity may bypass", line 602 "`li
 
 ## Unresolved decisions
 
-Current register (rewritten at re-review round 2, SDD at commit c83a328).
+Current register (rewritten at the enactment check after the decision authority's `keep-wording` ruling, SDD at commit a7d1431).
 
 <!-- ud-register:v1 -->
 
-| UD | Finding | Decision | SDD locus |
-|---|---|---|---|
-| UD-1 | Finding-merged-main-by-RSJC | How the "merges to main by Builder" clause of fc-8e8ed9eef694 is discharged: no known lane records the `integration_verify` observation for this single-Feature Epic. Cure: move the clause to the owner by a criterion change, or cite a shipped post-merge producer, and rewrite S2 to match | §Test plan |
+NONE - NO UNRESOLVED DECISIONS
+
+UD-1 (Finding-merged-main-by-RSJC) is closed by the decision authority's ruling `keep-wording` on escalation 9c58b2b1-c5b7-4689-875d-e7fa2308f090: the requirement keeps its wording, the unbindable observation row is removed, and the merge clause is judged at acceptance from the merged pull request and the conductor close-out record, carried at Epic level by ec-bfdda7f9a2f6.
 
 **Considered and not registered as a UD:**
 - **C-1, PATCH `{}` and `updated_at`.** Pinned, and it agrees with fc-f1239a3c5408. The summary now discloses the reading (Finding-client-summary-says-355R is fixed).
@@ -202,3 +202,13 @@ ST-1 to ST-5 map one-to-one onto st-0022d0091b9f, st-3fb56cf54449, st-baa580e497
 | Finding-merged-main-by-RSJC | medium | NEW, open (UD-1) |
 
 The unresolved-decisions register has one row, UD-1 (see `## Unresolved decisions`).
+
+
+## Enactment check (keep-wording, 9c58b2b1)
+
+Scope: `git diff e843c7e a7d1431`, the DA-directed enactment edits only (M7KX Amendment 15; no converge round consumed). Verdict: CLEAN.
+
+- The test-plan block changed only by deleting the `obs/todo-crud-endpoints/merged-to-main-by-builder` row; 18 rows remain (+1 observation row), and the handoff's count and block sha256 match.
+- The summary honesty point, the coverage paragraph, the binding paragraphs of §Test plan, the Operational design escape, §Assumptions and risks and the handoff all agree: the Go Gate clause rides the verifier observation row; the merge clause has no plan row and is judged at acceptance from the merged pull request and the conductor close-out record, carried by ec-bfdda7f9a2f6. No text still names a merged-to-main row or an integration-verification producer.
+- S2 of fc-8e8ed9eef694 (acceptance reads the conductor close-out record) agrees with the new text.
+- No new unresolved decision. The register reads NONE.
