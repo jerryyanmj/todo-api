@@ -4,7 +4,7 @@
 **SDD under review:** `docs/sdd/todo-crud-endpoints-sdd.md` at commit 6bf512e (whole document, first round)
 **Governing record:** PDR-todo-crud-endpoint-WNE0 (Endpoint Contract binding and fixed)
 **Brief:** `docs/briefs/todo-brief.md`
-**Verdict:** NEEDS_WORK (round 1; current: ACCEPTABLE, see "Re-review round 1")
+**Verdict:** NEEDS_WORK (round 1); ACCEPTABLE (round 1 re-review); current: NEEDS_WORK, see "Re-review round 2"
 
 ## Verdict
 
@@ -97,3 +97,38 @@ Unchanged from round 1: no runtime surface, so the escape stands. The one proces
 |---|---|---|
 | Finding-c-1-reading-GCHR | medium | FIXED (for the lane to resolve) |
 | Finding-c-8-rationale-T1QW | low | NEW, open |
+
+## Re-review round 2
+
+**SDD under review:** `docs/sdd/todo-crud-endpoints-sdd.md` at commit c83a328. Scope: revision diff `991e319..c83a328`, each finding's locus, and the pinned surfaces (contract readings, acceptance criteria, test plan). Graph criterion fc-8e8ed9eef694 was read at revision 3.
+**Verdict:** NEEDS_WORK
+
+### Verdict
+
+NEEDS_WORK. The round-2 text fixes are correct. The hostile reading is of the test-plan re-bind. Changing `producer: acceptance_lane` to `producer: integration_verify` cleared the server's `observation_unbound` check by switching to a value the grammar accepts, not by binding the row to a lane that observes the fact. This Epic has a single Feature, and the shipped integration-verify skill no-ops on a single-member Outcome ("Mint nothing"), so the "merges to main by Builder" clause has no lane that will record it. The buildability lens files this as Finding-merged-main-by-RSJC (medium). It is not filed twice. On the skeptic side, the consequence is an operability gap: a failed or absent production of this observation looks to the acceptance lane like "no evidence" and is deferred to the decision authority. That deferral is a human intervention in a trial whose Epic exit forbids one.
+
+### Findings answered this round
+
+| Finding | Status | Evidence |
+|---|---|---|
+| Finding-c-8-rationale-T1QW (mine) | FIXED | C-8's Why now reads "`json.Unmarshal` reports only the earliest type error, and a wrong-typed member decodes to a non-nil zero value (`{"title":5}` gives `Title` = `""`), so checking type first keeps `{"title":5}` from being misreported as `title must not be empty`". This matches the measurement. The order and the pseudocode are unchanged. |
+| Finding-merged-main-by-XGSV (A, buildability) | FIXED | The evidence now leads with the forge merged-PR record's merged-by identity. See the buildability review. |
+| Finding-client-summary-says-355R (B, note only) | FIXED | The Decisions line now discloses the `{}` tension and contract reading C-1. "Contradicts nothing" is gone. |
+
+### New material scrutinised
+
+- **Re-bind to `integration_verify`.** This is the hostile reading above, filed as Finding-merged-main-by-RSJC. The SDD's own §Cross-Feature seams ("Single-Feature Epic") contradicts its binding paragraph's premise.
+- **fc-8e8ed9eef694 S2 versus the re-bound row.** S2 still says the acceptance lane reads the conductor close-out record. The binding paragraph says the acceptance lane reads the integration-verify record. These are two different readers of two different records for one clause. This is folded into the same Finding, because the cure rewrites S2 anyway.
+- **Revision-2 scenarios.** Every criterion has exactly one `negative: true` scenario, and each `then` states the forbidden event as happening. The negatives are faithful to the outcome table: st-d909e0c823c0 S4 "400 instead of 404" is the U1 inversion, and fc-35a46d6ae709 S3 "reused id \"2\"" is the I-1 inversion. No negative contradicts a pinned row.
+- **Minted-id transcription.** The mapping is complete and one-to-one, and no `ST-n` local key remains.
+
+### Operability mandate (re-check)
+
+There is still no runtime surface. The one process failure mode, a bypassed red Go Gate, is detected before merge by the verifier row, which is bound and correct. Its confirmation after merge now depends on a producer that does not run for this Epic. Consumer-semantics question: what does an absent observation look like to the acceptance lane? It is indistinguishable from evidence that was never produced, so the lane defers the clause. That is a finding, and it is the one already filed (Finding-merged-main-by-RSJC).
+
+### Findings (this lens, current)
+
+| Finding | Severity | Status |
+|---|---|---|
+| Finding-c-8-rationale-T1QW | low | FIXED (for the lane to resolve) |
+| Finding-merged-main-by-RSJC (buildability lens, cited) | medium | NEW, open |

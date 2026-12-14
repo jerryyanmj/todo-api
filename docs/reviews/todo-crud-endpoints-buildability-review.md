@@ -4,7 +4,7 @@
 **SDD under review:** `docs/sdd/todo-crud-endpoints-sdd.md` at commit 6bf512e (whole document, first round)
 **Governing record:** PDR-todo-crud-endpoint-WNE0
 **Brief:** `docs/briefs/todo-brief.md`
-**Verdict:** NEEDS_WORK (round 1; current: ACCEPTABLE, see "Re-review round 1")
+**Verdict:** NEEDS_WORK (round 1); ACCEPTABLE (round 1 re-review); current: NEEDS_WORK, see "Re-review round 2"
 
 ## Verdict
 
@@ -44,16 +44,17 @@ The SDD uses "may" in three places: line 23 "identity may bypass", line 602 "`li
 
 ## Unresolved decisions
 
-Current register (rewritten at re-review round 1, SDD at commit cef1a88). The round-1 UD-1 (Finding-fc-8e8ed9eef694-merge-6C15) is closed by the revision; see "Re-review round 1" below.
+Current register (rewritten at re-review round 2, SDD at commit c83a328).
 
 <!-- ud-register:v1 -->
 
-NONE - NO UNRESOLVED DECISIONS
+| UD | Finding | Decision | SDD locus |
+|---|---|---|---|
+| UD-1 | Finding-merged-main-by-RSJC | How the "merges to main by Builder" clause of fc-8e8ed9eef694 is discharged: no known lane records the `integration_verify` observation for this single-Feature Epic. Cure: move the clause to the owner by a criterion change, or cite a shipped post-merge producer, and rewrite S2 to match | §Test plan |
 
 **Considered and not registered as a UD:**
-- **C-1, PATCH `{}` and `updated_at`.** Pinned (every 200 PATCH sets `updated_at`) and consistent across all surfaces. It agrees literally with criterion fc-f1239a3c5408, so nothing is open.
-- **C-8 ordering.** Pinned and achievable with `encoding/json`. Its rationale text is wrong (Finding-c-8-rationale-T1QW, low), but the outcome is decided.
-- **Merged-by evidence source.** The design chose the conductor close-out record. Whether that record carries the merging identity is an unverified premise, not an open choice (Finding-merged-main-by-XGSV, low).
+- **C-1, PATCH `{}` and `updated_at`.** Pinned, and it agrees with fc-f1239a3c5408. The summary now discloses the reading (Finding-client-summary-says-355R is fixed).
+- **C-8 ordering.** Pinned, and the rationale is now correct.
 
 ## Delegated decisions audit
 
@@ -153,3 +154,51 @@ ACCEPTABLE. Read again as the builder, nothing needs asking. Every status, messa
 | Finding-merged-main-by-XGSV | low | NEW, open |
 
 Unresolved-decisions register: `NONE - NO UNRESOLVED DECISIONS` (see `## Unresolved decisions`).
+
+## Re-review round 2
+
+**SDD under review:** `docs/sdd/todo-crud-endpoints-sdd.md` at commit c83a328. Revision diff `991e319..c83a328`: the Phase 5 transcription of the minted Story criterion ids, the revision-2 acceptance scenarios, and the round-2 fixes. This is a buildability-mandate re-run, so the whole document was re-read. Graph criterion fc-8e8ed9eef694 was read at revision 3.
+**Verdict:** NEEDS_WORK
+
+### Verdict
+
+NEEDS_WORK. Read as the builder, both Stories are still buildable without asking. The id transcription is complete and consistent, and every criterion has exactly one well-formed negative scenario. One acceptance clause is the exception. Round 2 cleared the server check `observation_unbound at tests[18]` by re-binding `obs/todo-crud-endpoints/merged-to-main-by-builder` to `producer: integration_verify`, but for this Epic that producer records nothing. That leaves the "merges to main by Builder" clause of fc-8e8ed9eef694 without a lane that can record it, which is UD-1 (Finding-merged-main-by-RSJC, medium).
+
+### Findings answered this round
+
+| Finding | Status | Evidence |
+|---|---|---|
+| Finding-merged-main-by-XGSV (mine) | FIXED | The row's `evidence` now reads "the forge's merged pull-request record of the Feature's pull request on main (merge commit on main, merged-by identity), corroborated by the graph fact of the conductor close-out record". The source now certainly carries the merging identity. The producer change made alongside it raises the new finding below. |
+| Finding-c-8-rationale-T1QW (A, skeptic) | FIXED | See the skeptic review. C-8's Why now says a wrong-typed member "decodes to a non-nil zero value (`{"title":5}` gives `Title` = `""`)". |
+| Finding-client-summary-says-355R (B, note only) | FIXED | The summary's Decisions line no longer says "contradicts nothing". It names the two `{}` sentences that pull against each other and the C-1 reading. |
+| Server check `test_plan_meets_bar` `observation_unbound at tests[18]` | Grammar cleared; substance NOT FIXED | Judged against test-plan-section.md §4 "Where a runtime fact binds": "Naming the producer does not bind the row to anything it can observe". The binding paragraph claims "the Epic's integration verification runs after the Epic's member Features land and reads main". The SDD does not check that claim, and two facts contradict it. First, §Cross-Feature seams says "Single-Feature Epic", and `bld-integration-verify/SKILL.md` Step 1 says "Single-member Outcome (T1): no-op. Record `single_member_no_joint`. Mint nothing." Second, neither mode of that skill records a Feature's test-plan observation rows. None of the four binding shapes in §4 applies. The closest is the fourth: a forge or governance record is "not a row of this plan", and the criterion is reworded or moved to its owner. Filed as Finding-merged-main-by-RSJC (medium, UD-1). |
+
+### New finding
+
+- **Finding-merged-main-by-RSJC (medium, new).** The row is bound to a producer that will not produce it, so the acceptance lane would judge the clause unverified and defer it. That deferral is a decision-authority ask, which is an intervention against the no-human-intervention clause of Epic exit ec-bfdda7f9a2f6. In the same area, fc-8e8ed9eef694 S2 (on disk and at graph revision 3) still says "the acceptance lane reads the conductor close-out record ... then the record shows the merge to main performed by Builder's identity". The binding paragraph says instead that the acceptance lane reads the `integration_verify` record. Required cure: either (a) drop the row and propose a criterion change that moves the merge clause to the trial's own evidence (the PDR Compliance section names "the merged PR, the Go Gate run"), or (b) cite a shipped procedure that records this observation after merge, then align S2 with it. (Registration note: the Finding's `authored_at_commit` was mistyped at registration. The correct sha, c83a32866825b226c296b881200e046767b45c62, is recorded in a Comment on the Finding, because the property is reserved.)
+
+### Acceptance-scenario check (revision 2)
+
+All 12 criteria have exactly one `negative: true` scenario: fc-089ed27aeddb S4, fc-a1acaeb7f25f S3, fc-0b44a5cc5239 S3, fc-f1239a3c5408 S4, fc-35a46d6ae709 S3, fc-4de53ee3d606 S3, fc-8e8ed9eef694 S4, st-0022d0091b9f S4, st-3fb56cf54449 S2, st-baa580e49774 S4, st-d909e0c823c0 S4 and st-f789b50d73ae S4. Each negative `then` names the forbidden event as something that happens, for example "a todo is stored and the response is 201", "the response body is null", "the new todo is issued the reused id \"2\"", "the response is 400 instead of 404" and "a Go file outside internal/api or a non-standard-library import is present". None is phrased as a refusal. The positive scenarios carry the 400/404 refusals as `negative: false`, which agrees with the outcome table. fc-8e8ed9eef694 scenarios on disk match graph revision 3 word for word. The defect in that criterion is in S2, which is a positive scenario (covered by the new finding above).
+
+### Transcription check
+
+ST-1 to ST-5 map one-to-one onto st-0022d0091b9f, st-3fb56cf54449, st-baa580e49774, st-d909e0c823c0 and st-f789b50d73ae in all four places: the Stories table, the Story-criteria list, the coverage table and every test-plan `verifies` list. No `ST-n` local key remains anywhere in the SDD. Every Story criterion is named by at least one feature-scoped test row.
+
+### Whole-document buildability checks (re-run)
+
+- **Work packages:** 2 Stories, within the ceiling. Each lands whole in one PR, and none owns a post-apply or person-only act.
+- **Frozen packages:** none, because `buildguard/testdata/package_budget.tsv` is absent.
+- **Delegated decisions:** 13 entries, unchanged since round 1. Each is a bounded micro-choice, with no delegation laundering.
+- **Operational design:** the escape still has a real reason (nothing is deployed). Its text now names the Epic integration verification as the after-merge reader, which inherits UD-1.
+- **Content checks:** `no_vague_language` passes (`grep -w -i may` finds 0 hits). `criteria_allocated` passes, with 2 to 4 scenarios per criterion and exactly one negative each. `test_plan_meets_bar` grammar now passes, with 12 component rows and every criterion named by a feature row. Its binding substance is UD-1.
+- **Sprawl:** the round-2 additions are proportionate. No altitude violation.
+
+### Findings (this lens, current)
+
+| Finding | Severity | Status |
+|---|---|---|
+| Finding-merged-main-by-XGSV | low | FIXED (for the lane to resolve) |
+| Finding-merged-main-by-RSJC | medium | NEW, open (UD-1) |
+
+The unresolved-decisions register has one row, UD-1 (see `## Unresolved decisions`).
