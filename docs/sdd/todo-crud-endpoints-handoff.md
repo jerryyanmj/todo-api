@@ -3,13 +3,13 @@
 **Feature:** todo-crud-endpoints — Todo CRUD endpoints over an in-memory store
 **Epic:** d46f661f-b5be-4272-bcf9-8f5adc408f55 (single-Feature Epic)
 **Governed by:** PDR-todo-crud-endpoint-WNE0 (owner jerry.yan@accenture.com); origin CIR-todo-crud-api-1C7T
-**Design attempt:** attempt:todo-crud-endpoints:design_author:w1:a1 (autonomous design v2, 2 converge rounds of the arc cap 3)
+**Design attempt:** attempt:todo-crud-endpoints:design_author:w1:a1 (autonomous design v2, 2 converge rounds; resumed after the decision authority's keep-wording ruling, with enactment edits only)
 
 ## Where the design is
 
 - SDD: `docs/sdd/todo-crud-endpoints-sdd.md` (graph Document `todo-crud-endpoints-sdd`). Scope class: leaf. Deployables: none.
 - Delegated decisions: 13, each bounded by a named invariant, outcome row or contract reading (SDD `## Delegated decisions`).
-- SIZE_LEVEL_LINE
+- Size level: normal — 55573 bytes, 2 Stories, SDD body version 2 (recorded on Document todo-crud-endpoints-sdd; it warns and stops nothing).
 - Readiness freshness: NO SECTION — the brief's §3a carries no readiness scorecard (readiness scan NOT RUN); a named unknown the design worked around.
 - Test plan: SDD ## Test plan — 18 rows; layers unit, component, contract (+1 observation row); block sha256 4465ab1d025d78c3ad8efda3173931368deb522f2e1a55dea7cb692da9e6e537. The test-plan block is design-owned: an sdd_synchronized amendment leaves it byte-identical; a planned test you cannot build as named is a Finding with fix_locus design.
 
