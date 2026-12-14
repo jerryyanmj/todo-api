@@ -73,3 +73,39 @@ The SDD delivers the PDR's intent with no scope widening of substance: exactly f
 - **First-occurrence conventions worth a standard.** The `{"error": "<message>"}` error body plus "router-generated 404/405 stay plain text" is the tenant's first API error convention. It is fixed by the PDR, so no standard is needed for this trial; if the tenant outlives the trial, it is the natural first `api`/`error_handling` standard. Not registered as a finding: the PDR already governs it and the Feature is declared disposable.
 - **Architecture guidance.** `query_context_package(stage: design)` reports `guidance_delivery.state: disabled`, and the checkout has no `docs/nexus-*.md`. The tenant declares no architecture guidance for the design stage. The SDD correctly carries no `## Architecture guidance` section.
 - **Record proposals.** The SDD carries no `record_proposal` row; nothing to review.
+
+## Re-review round 1
+
+**Scope:** converge re-review of `git diff 6bf512e cef1a88 -- docs/sdd/todo-crud-endpoints-sdd.md`, the loci of my four round-1 findings, and the pinned surfaces (contracts, invariants, acceptance criteria). I also read the Team Lead's act-then-tell Comment b50f824a on the Feature (option `updated-at-on-every-patch`, flippable by the owner at design approval) and the seven Feature criteria (`query_criteria`, unchanged, all confirmed).
+
+**Verdict: strategic: MINOR_RISK.** All four round-1 findings are fixed in the SDD. One new low finding remains: a single overclaiming sentence in the client summary. The C-1 choice is now honest and pinned. The design keeps the universal clause of fc-f1239a3c5408 literally true and bends only the softer "unchanged" wording. The leftover strategic risk is ratification: the owner should confirm or flip C-1 at design approval, which is an existing approval point, so the trial does not count it as an intervention. The SDD names that path in three places.
+
+| Finding | Severity | Round-1 status | Evidence |
+|---|---|---|---|
+| Finding-c-1-reading-NXG5 | medium | FIXED | C-1 now reads `Every PATCH that returns 200 sets updated_at ... "returns the todo unchanged" means title and completed are unchanged`. U8, the store rule, ST-1, fc-f1239a3c5408 S2 and both test rows agree. The client summary's first judgment call names the conflict, the chosen reading and the alternative, and says the owner can switch at row C-1. §Assumptions lists every row that follows a flip. |
+| Finding-stdlib-only-module-05X8 | low | FIXED | The `go.mod` "no require" assertion is gone. The test reads only non-test files of `internal/api`, and the SDD calls it `trial-scoped`. ST-5 S3, fc-8e8ed9eef694 S3/S4 and I-9 now share one predicate (`first path element contains no .`). |
+| Finding-c-2-case-5BN6 | low | FIXED | C-2 now uses `json.Unmarshal` into a `*string`/`*bool` struct with default key matching. The `Title` scenario and the summary judgment call are removed, and the hand-rolled decoder delegation is replaced. |
+| Finding-client-summary-omits-ZSCD | low | FIXED | The summary adds C-7 (`done flag that is not true or false ... is refused`), the error-wording line and the first-wrong-type line. "What happens next" now reads `expected to merge ... confirmed from their records`. ec-bfdda7f9a2f6 is traced in both the summary and §Stories, with the no-intervention clause traced to the owner's intervention-Finding record. |
+| Finding-client-summary-says-355R | low | NEW | The summary's Decisions line still says `implements its endpoint contract exactly and contradicts nothing in it`, but row C-1 reads one of the contract's two conflicting PATCH `{}` sentences non-literally. |
+
+### C-1 judgment (Finding-c-1-reading-NXG5)
+
+The Team Lead's choice is the better of the two readings for a trial judged by a verifier. "Every successful PATCH" is a universal claim that a test can check mechanically. "Returns the todo unchanged" is natural language, and reading it as "title and completed unchanged" is a reasonable narrowing. The SDD is open about it: the summary says `this reading honours the second rule literally` and names the flip. The C-1 "Why" column lists the rows that follow a flip, and §Assumptions repeats them, adding the two test rows. The act-then-tell Comment correctly calls it a two-way door. Two things are still open, and neither belongs to the Designer. First, the criterion text was not changed and no owner reading was recorded. That is the Team Lead's job at Phase 5 or design approval, and the Comment points there. Second, the summary's Decisions line overclaims (new finding 355R). Small point: the client summary says "row C-1" without naming criterion fc-f1239a3c5408. That is acceptable, because it names the product decision's two sentences, which is how the owner knows the rule.
+
+### New material: scope check
+
+- **Row C-8 and the reordered 400 rows (P3–P6, U4–U6).** This adds no scope. It fills a gap the PDR leaves open (the PDR orders no two body errors), and it follows from the simpler decoder that 5BN6 asked for: `json.Unmarshal` reports the first type error and leaves the field nil, so type errors must be checked before presence. Every outcome stays a 400 with a pinned `{"error": ...}` body, so fc-089ed27aeddb ("an empty or missing title returns 400 with an {"error": ...} body") and fc-f1239a3c5408 still hold. One behaviour is visible to clients: `{"completed": "yes"}` with no title now returns `completed must be a boolean`, not `title is required` (ST-3 S3). The summary's line `the error names the first of them` covers the case of several wrong-type fields but not type-before-presence. I am not raising a finding for this: both answers are contract-conformant 400s and the owner would not plausibly want this back.
+- **Observation split (verifier before merge, acceptance lane after).** This makes the existing merge clause honest and adds no product scope. The NONE escape in §Operational design is still truthful.
+- **Phase G diff checks.** One-time, never shipped. They back the placement and `go.mod` clauses without adding a permanent guard, which matches the intent of 05X8.
+
+### Client summary as a whole
+
+It is plain and short, and more honest than in round 1. It covers the merge-bypass and checked-from-records point, the Epic trace and every judgment call. Remaining gap: the Decisions line overclaims (355R). Minor jargon ("row C-1", "the rows that cite it") is acceptable for an owner who reads the SDD tables.
+
+### Three-sprint residue
+
+`TestModuleUsesStandardLibraryOnly` still rejects any import of another package of this module from `internal/api`, so a later Feature that splits `internal/api` (for example into the `internal/todo` layout the owner declined at challenge) would have to delete or rewrite it. The SDD calls the test trial-scoped and the CIR calls the Feature disposable, so a later restructuring would edit that test anyway. No finding.
+
+### Findings this round
+
+- Finding-client-summary-says-355R (low, contradiction, fix_locus design): the client summary claims the design "contradicts nothing" in the endpoint contract while C-1 bends one of the contract's conflicting PATCH `{}` sentences. Recommendation: in `docs/sdd/todo-crud-endpoints-sdd.md` §Summary for the client, reword the Decisions line to say the design implements the contract and, where two sentences conflict (empty update), follows the first judgment call's reading, which the owner confirms or flips at design approval.
