@@ -396,77 +396,81 @@ Feature criteria are referenced by id and their statements are not restated. Sce
 
 ### fc-089ed27aeddb
 
-- S1 (negative: false): given an empty router, when a client sends `POST /todos` with `{"title": "  buy milk  "}`, then the response is 201 with `Location: /todos/1` and a Todo body whose `id` is `"1"`, `title` is `"buy milk"`, `completed` is false and `created_at` equals `updated_at`.
-- S2 (negative: false): given an empty router, when a client sends `POST /todos` with `{"title": "a", "completed": true, "id": "99"}`, then the response is 201 with `id` `"1"` and `completed` true.
-- S3 (negative: false): given an empty router, when a client sends `POST /todos` with `{"title": "   "}`, then the handler responds 400 with `{"error": "title must not be empty"}`.
-- S4 (negative: false): given an empty router, when a client sends `POST /todos` with `{}`, then the handler responds 400 with `{"error": "title is required"}`.
+- S1 (negative: false): given an empty router, when a client sends POST /todos with {"title": "  buy milk  "}, then the response is 201 with header Location: /todos/1 and a Todo body whose id is "1", title is "buy milk", completed is false and created_at equals updated_at.
+- S2 (negative: false): given an empty router, when a client sends POST /todos with {"title": "   "}, then the response is 400 with body {"error": "title must not be empty"}.
+- S3 (negative: false): given an empty router, when a client sends POST /todos with {}, then the response is 400 with body {"error": "title is required"}.
+- S4 (negative: true): given an empty router, when a client sends POST /todos with a missing or blank title, then a todo is stored and the response is 201.
 
 ### fc-a1acaeb7f25f
 
-- S1 (negative: false): given an empty router, when a client sends `GET /todos`, then the response is 200 and the body text begins with `[` and decodes to an array of length 0.
-- S2 (negative: false): given todos "1", "2", "3" created in that order and "2" deleted, when a client sends `GET /todos`, then the body is an array whose ids are `["1", "3"]` in that order.
-- S3 (negative: true): given a build whose list path serializes a nil slice, when a client sends `GET /todos` to an empty router, then the response body is `null` and `TestListTodos` fails the run.
+- S1 (negative: false): given an empty router, when a client sends GET /todos, then the response is 200 and the body text begins with [ and decodes to an array of length 0.
+- S2 (negative: false): given todos "1", "2", "3" created in that order and "2" deleted, when a client sends GET /todos, then the body is an array whose ids are ["1", "3"] in that order.
+- S3 (negative: true): given an empty router, when a client sends GET /todos, then the response body is null.
 
 ### fc-0b44a5cc5239
 
-- S1 (negative: false): given todo "1" exists, when a client sends `GET /todos/1`, then the response is 200 with the same Todo the create returned.
-- S2 (negative: false): given todo "1" exists, when a client sends `GET /todos/01`, then the handler responds 404 with `{"error": "todo not found"}`.
-- S3 (negative: false): given an empty router, when a client sends `GET /todos/abc`, then the handler responds 404 with `{"error": "todo not found"}`.
+- S1 (negative: false): given todo "1" exists, when a client sends GET /todos/1, then the response is 200 with the same Todo the create returned.
+- S2 (negative: false): given todo "1" exists, when a client sends GET /todos/01, then the response is 404 with body {"error": "todo not found"}.
+- S3 (negative: true): given an empty router, when a client sends GET /todos/abc, then the response is 200 with a todo.
 
 ### fc-f1239a3c5408
 
-- S1 (negative: false): given todo "1" with title "a", completed false and the test clock advanced after create, when a client sends `PATCH /todos/1` with `{"completed": true, "title": null}`, then the response is 200 with title "a", completed true and `updated_at` equal to the advanced clock value.
-- S2 (negative: false): given todo "1" and the test clock advanced after create, when a client sends `PATCH /todos/1` with `{}`, then the response is 200 with `id`, `title`, `completed` and `created_at` equal to the Todo before the request and `updated_at` equal to the advanced clock value.
-- S3 (negative: false): given todo "1", when a client sends `PATCH /todos/1` with `{"completed": "yes"}`, then the handler responds 400 with `{"error": "completed must be a boolean"}`.
-- S4 (negative: false): given an empty router, when a client sends `PATCH /todos/7` with the malformed body `{"title":`, then the handler responds 404 with `{"error": "todo not found"}`.
+- S1 (negative: false): given todo "1" with title "a", completed false, and the test clock advanced after create, when a client sends PATCH /todos/1 with {"completed": true, "title": null}, then the response is 200 with title "a", completed true and updated_at equal to the advanced clock value.
+- S2 (negative: false): given todo "1" and the test clock advanced after create, when a client sends PATCH /todos/1 with {}, then the response is 200 with id, title, completed and created_at equal to the Todo before the request and updated_at equal to the advanced clock value.
+- S3 (negative: false): given todo "1" exists, when a client sends PATCH /todos/1 with {"completed": "yes"}, then the response is 400 with body {"error": "completed must be a boolean"}.
+- S4 (negative: true): given an empty router, when a client sends PATCH /todos/7 with the malformed body {"title":, then the response is 400 because the body was validated before the unknown id was answered.
 
 ### fc-35a46d6ae709
 
-- S1 (negative: false): given todo "1", when a client sends `DELETE /todos/1`, then the response is 204 with an empty body and a following `GET /todos/1` returns 404.
-- S2 (negative: false): given todos "1" and "2" created and "2" deleted, when a client sends `POST /todos` with `{"title": "c"}`, then the new todo's id is `"3"`.
-- S3 (negative: false): given todo "1" already deleted, when a client sends `DELETE /todos/1` again, then the handler responds 404 with `{"error": "todo not found"}`.
+- S1 (negative: false): given todo "1" exists, when a client sends DELETE /todos/1, then the response is 204 with an empty body and a following GET /todos/1 returns 404.
+- S2 (negative: false): given todo "1" already deleted, when a client sends DELETE /todos/1 again, then the response is 404 with body {"error": "todo not found"}.
+- S3 (negative: true): given todos "1" and "2" created and "2" deleted, when a client sends POST /todos with {"title": "c"}, then the new todo is issued the reused id "2".
 
 ### fc-4de53ee3d606
 
-- S1 (negative: false): given the Story 1 and Story 2 tests in `internal/api`, when `go test -race ./...` runs, then it exits 0 with the planned success, 400 and 404 tests of every endpoint passing.
-- S2 (negative: false): given the changed router, when `TestHealthReturnsOK` and `TestUnknownRouteReturns404` run unmodified, then both pass.
-- S3 (negative: true): given a store method that touched state outside the mutex, when `go test -race ./...` runs the concurrent tests, then the race detector reports a data race and the run fails.
+- S1 (negative: false): given the Story 1 and Story 2 tests in internal/api, when go test -race ./... runs, then it exits 0 with the planned success, 400 and 404 tests of every endpoint passing.
+- S2 (negative: false): given the changed router, when the existing TestHealthReturnsOK and TestUnknownRouteReturns404 run unmodified, then both pass.
+- S3 (negative: true): given the concurrent store and request tests, when go test -race ./... runs, then the race detector reports a data race.
 
 ### fc-8e8ed9eef694
 
 - S1 (negative: false): given the Feature's open pull request, when the verifier reads the forge check runs of its head commit, then the check run named Go Gate has conclusion success.
-- S2 (negative: false): given the Feature's pull request merged, when the acceptance lane reads the conductor close-out record of the Feature's merged `autonomous_build` attempt, then the record shows the merge to `main` performed by Builder's identity.
-- S3 (negative: false): given the built tree, when the module test parses every non-test `.go` file in `internal/api`, then every import path's first element contains no `.`.
-- S4 (negative: true): given a change that adds to a non-test file in `internal/api` an import whose first path element contains a `.` (a third-party path, or a package of this module under `github.com/jerryyanmj/todo-api`), when the module test runs, then it reports the offending import path and fails.
+- S2 (negative: false): given the Feature's pull request merged, when the acceptance lane reads the conductor close-out record of the Feature's merged autonomous_build attempt, then the record shows the merge to main performed by Builder's identity.
+- S3 (negative: false): given the built tree, when the module test parses every non-test .go file in internal/api, then every import path's first element contains no dot.
+- S4 (negative: true): given the Feature's merged change, when its diff against the merge base is read, then a Go file outside internal/api or a non-standard-library import is present.
 
 ### st-0022d0091b9f
 
-- S1 (negative: false): given `newStore` with a fixed clock, when `create` is called three times, then the ids are "1", "2", "3" and `list` returns them in that order.
-- S2 (negative: false): given a new store, when `list` is called, then it returns a non-nil slice of length 0.
-- S3 (negative: false): given todo "2" deleted from the store, when `get("2")` and `delete("2")` are called, then both report not found (false).
+- S1 (negative: false): given newStore with a fixed clock, when create is called three times, then the ids are "1", "2", "3" and list returns them in that order.
+- S2 (negative: false): given a new store, when list is called, then it returns a non-nil slice of length 0.
+- S3 (negative: false): given todo "1" in the store and the clock advanced after create, when update is called with an all-nil patch, then updated_at equals the clock value and title, completed and created_at are unchanged.
+- S4 (negative: true): given todo "2" deleted from the store, when create is called, then the id "2" is issued again.
 
 ### st-3fb56cf54449
 
-- S1 (negative: false): given one store and 50 goroutines each calling `create` 20 times while others call `list`, `get`, `update` and `delete`, when all goroutines finish, then 1000 distinct ids were issued and the highest is "1000".
-- S2 (negative: true): given the same workload, when it runs under `go test -race`, then any unsynchronized access makes the race detector report a data race and fail the run.
+- S1 (negative: false): given one store and 50 goroutines each calling create 20 times while others call list, get, update and delete, when all goroutines finish, then 1000 distinct ids were issued and the highest is "1000".
+- S2 (negative: true): given the same workload, when it runs under go test -race, then the race detector reports a data race or two creates return the same id.
 
 ### st-baa580e49774
 
-- S1 (negative: false): given an empty router, when a client sends `POST /todos` with `{"title": "x"}` and then `GET /todos/1`, then the responses are 201 with `Location: /todos/1` and 200 with an equal Todo.
-- S2 (negative: false): given an empty router, when a client sends `POST /todos` with the body `[]`, then the handler responds 400 with `{"error": "request body must be a JSON object"}`.
-- S3 (negative: false): given a router holding no todos, when a client sends `POST /todos` with `{"completed": "yes"}` and no title, then the create handler answers 400 with `{"error": "completed must be a boolean"}`, because type errors are checked before presence (row C-8).
+- S1 (negative: false): given an empty router, when a client sends POST /todos with {"title": "x"} and then GET /todos/1, then the responses are 201 with Location: /todos/1 and 200 with an equal Todo.
+- S2 (negative: false): given an empty router, when a client sends POST /todos with the body [], then the response is 400 with body {"error": "request body must be a JSON object"}.
+- S3 (negative: false): given an empty router, when a client sends POST /todos with {"completed": "yes"} and no title, then the response is 400 with body {"error": "completed must be a boolean"}.
+- S4 (negative: true): given an empty router, when a client sends POST /todos with the body [], then a todo is created and the response is 201.
 
 ### st-d909e0c823c0
 
-- S1 (negative: false): given todo "1" with title "a", when a client sends `PATCH /todos/1` with `{"title": "  b  "}`, then the response is 200 with title "b".
-- S2 (negative: false): given todo "1", when a client sends `PATCH /todos/1` with `{"title": " "}`, then the handler responds 400 with `{"error": "title must not be empty"}`.
-- S3 (negative: false): given a store that never issued id "5", when `DELETE /todos/5` arrives, then the delete handler answers 404 with `{"error": "todo not found"}`.
+- S1 (negative: false): given todo "1" with title "a", when a client sends PATCH /todos/1 with {"title": "  b  "}, then the response is 200 with title "b".
+- S2 (negative: false): given todo "1" exists, when a client sends PATCH /todos/1 with {"title": " "}, then the response is 400 with body {"error": "title must not be empty"}.
+- S3 (negative: false): given a store that never issued id "5", when a client sends DELETE /todos/5, then the response is 404 with body {"error": "todo not found"}.
+- S4 (negative: true): given an empty router, when a client sends PATCH /todos/5 with {"completed": "yes"}, then the response is 400 instead of 404.
 
 ### st-f789b50d73ae
 
-- S1 (negative: false): given the changed router, when a client sends `GET /nope`, then the response is 404 with a non-JSON plain-text body.
-- S2 (negative: false): given the changed router, when a client sends `PUT /todos`, then ServeMux responds 405 with an `Allow` header and a plain-text body.
-- S3 (negative: false): given the built tree, when the module test runs, then every import of a non-test Go file in `internal/api` has a first path element with no `.`, which admits no package of this module.
+- S1 (negative: false): given the changed router, when a client sends GET /nope, then the response is 404 with a non-JSON plain-text body.
+- S2 (negative: false): given the changed router, when a client sends PUT /todos, then the response is 405 with an Allow header and a plain-text body.
+- S3 (negative: false): given the built tree, when the module test runs, then every import of a non-test Go file in internal/api has a first path element with no dot.
+- S4 (negative: true): given the changed router, when a client sends GET /nope or PUT /todos, then the response carries a JSON {"error": ...} body.
 
 ## Test plan
 
