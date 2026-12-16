@@ -26,3 +26,40 @@ jobs:
         run: go test -race ./...
       - name: build
         run: go build ./...
+
+  # Pre-flight for CIR-rewrite-todo-api-ADH8 and ADR-todo-api-java-WECD: builds the pinned
+  # Mercury Composable commit (last commit at version 4.12.32) the way the Java port will, so
+  # branch protection can require "JVM Gate" before the port lands and the build time is measured.
+  # The Java port's pull request replaces this job with the real JVM Gate and removes Go Gate.
+  jvm-gate:
+    name: JVM Gate
+    runs-on: ubuntu-latest
+    env:
+      MERCURY_REPO: https://github.com/Accenture/mercury-composable.git
+      MERCURY_SHA: 4849723f760351238078081497c91b4b5f2a304f
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Restore Mercury from the Maven cache
+        id: mercury-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: mercury-${{ env.MERCURY_SHA }}
+      - name: Fetch and build Mercury platform-core (pinned commit)
+        if: steps.mercury-cache.outputs.cache-hit != 'true'
+        run: |
+          start=$(date +%s)
+          git init --quiet mercury
+          cd mercury
+          git remote add origin "$MERCURY_REPO"
+          git fetch --quiet --depth 1 origin "$MERCURY_SHA"
+          git checkout --quiet FETCH_HEAD
+          mvn -B -q -pl system/platform-core -am -DskipTests install
+          echo "Mercury cold build: $(( $(date +%s) - start ))s" >> "$GITHUB_STEP_SUMMARY"
+      - name: Confirm platform-core 4.12.32 is in the local repository
+        run: |
+          ls ~/.m2/repository/org/platformlambda/platform-core/4.12.32/
+          echo "Mercury cache hit: ${{ steps.mercury-cache.outputs.cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
